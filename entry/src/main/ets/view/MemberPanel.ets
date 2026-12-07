@@ -114,8 +114,10 @@ export struct MemberPanel {
 
                 Column({ space: 3 }) {
                   Text(stat.name).fontSize(16).fontWeight(FontWeight.Medium).fontColor('#1D2B24')
+                    .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
                   Text(stat.note.length > 0 ? stat.note : (stat.id > 0 ? '家庭成员' : '全家共用的常备药品'))
-                    .fontSize(12).fontColor('#718078')
+                    .fontSize(12).fontColor('#718078').maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
                 }.alignItems(HorizontalAlign.Start).layoutWeight(1)
 
                 if (stat.id > 0) {

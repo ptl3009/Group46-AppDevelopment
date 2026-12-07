@@ -171,7 +171,8 @@ export struct HomePanel {
 
                 Column({ space: 3 }) {
                   Text(plan.name).fontSize(15).fontWeight(FontWeight.Medium)
-                    .fontColor(plan.taken ? '#93A098' : '#1D2B24')
+                    .fontColor(plan.taken ? '#93A098' : '#1D2B24').maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
                     .decoration({ type: plan.taken ? TextDecorationType.LineThrough : TextDecorationType.None })
                   Text(`${plan.slot} ${DoseSlots.timeOf(plan.slot)} · ${plan.memberName.length > 0 ? plan.memberName : '通用药'}`)
                     .fontSize(12).fontColor('#718078')

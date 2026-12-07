@@ -124,6 +124,7 @@ struct MedicineDetail {
               }
               Column({ space: 5 }) {
                 Text(this.item.name).fontSize(19).fontWeight(FontWeight.Bold).fontColor('#16251F')
+                  .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
                 Text(`${this.item.category.length > 0 ? this.item.category : '未分类'} · ${this.item.memberName.length > 0 ? this.item.memberName : '通用药'}`)
                   .fontSize(13).fontColor('#718078')
               }.alignItems(HorizontalAlign.Start).layoutWeight(1)
