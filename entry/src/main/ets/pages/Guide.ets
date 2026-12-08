@@ -5,43 +5,58 @@ import { common } from '@kit.AbilityKit';
 interface GuideStep {
   icon: string;
   title: string;
+  kicker: string;
   body: string;
   points: string[];
+  deep: string;
+  accent: string;
+  soft: string;
 }
 
 const STEPS: GuideStep[] = [
   {
-    icon: '✚',
-    title: '第一步 · 登记药品',
-    body: '把家里的药逐盒录入，形成一份本机台账。填写名称、分类、有效期月份即可入库，可选填数量、备注与图片。',
-    points: ['有效期按月份记录，格式 YYYY-MM', '可用「本月／+3 月」快捷选择，自动判断是否临期',
-      '图片由系统选择器选取，应用不读取整个相册']
+    icon: '📝',
+    title: '先把药登记进来',
+    kicker: '第一步',
+    body: '在首页点「＋ 登记药品」，填上药名和有效期月份，这盒药就进箱了。数量、备注、照片都可以不填。',
+    points: ['有效期只填月份，比如 2026-05', '不记得日期？点「本月」「+3 月」快速选',
+      '照片自己挑一张，应用不翻你相册'],
+    deep: '#1E6B45', accent: '#2F8F5B', soft: '#E9F5EE'
   },
   {
-    icon: '◍',
-    title: '第二步 · 标记成员归属',
-    body: '登记时为药品选择一位家庭成员，或直接留空设为通用药。归属按当时的名称快照保存，之后改名或删标签都不影响历史记录。',
-    points: ['成员管理页可新增、删除标签', '删除标签不会清空已登记的药品归属', '通用药表示全家共用，无需指定成员']
+    icon: '👪',
+    title: '标一下是谁的药',
+    kicker: '第二步',
+    body: '登记时选一位家人，比如「爸爸」；全家都能吃的就留空，自动算通用药。',
+    points: ['家人标签在「成员管理」页添加或删除', '以后改名、删标签，都不会弄乱已登记的记录',
+      '通用药不用指定人，谁都能用'],
+    deep: '#1E5F80', accent: '#2C7BA8', soft: '#E8F2F8'
   },
   {
-    icon: '◷',
-    title: '第三步 · 查看效期状态',
-    body: '清单页顶部统计已过期、本月到期与待核查数量，支持关键词、效期、成员、分类四个条件叠加筛选，用来日常找药。',
-    points: ['已过期：有效期月份早于当前月份', '本月到期：有效期月份等于当前月份', '状态按月份判断，不细分到具体日期']
+    icon: '⏰',
+    title: '快过期的先看一眼',
+    kicker: '第三步',
+    body: '打开「药品清单」，顶部直接告诉你有几盒已过期、几盒本月到期。找药时可以按名字、效期、成员、分类一起筛。',
+    points: ['有效期早于本月 → 已过期', '有效期就是这个月 → 本月到期', '只看到月份，不精确到天'],
+    deep: '#8A5A0B', accent: '#C08419', soft: '#FBF2E2'
   },
   {
-    icon: '✓',
-    title: '第四步 · 完成逐项盘点',
-    body: '效期盘点页默认就是待核查任务台：待核查记录按已过期、本月到期、其他自动分组，从上往下核对实物，整组标记已检查即可。全部处理完会显示核查完毕。',
-    points: ['每组可整组标记，确认前会显示影响条数', '展开筛选可切到全部／已过期／已检查视图回看记录',
-      '盘点状态只记录你是否核查过，不判断药品能否继续使用']
+    icon: '📋',
+    title: '拿着实物逐盒核对',
+    kicker: '第四步',
+    body: '打开「效期盘点」，待核对的药已按「已过期」「本月到期」分好组。对着实物从第一盒勾到最后一盒，也能整组一起勾。',
+    points: ['整组勾选前，会先告诉你影响几盒', '回看记录可切到「全部」或「已检查」',
+      '「已检查」只代表核对过，不代表药还能吃'],
+    deep: '#4C3E91', accent: '#6D5BB5', soft: '#EEEBF8'
   },
   {
-    icon: '◌',
-    title: '第五步 · 用药打卡与提醒',
-    body: '在登记或编辑药品时勾选每日服用时段，到点手机会发通知提醒；首页出现今日用药清单，点一下即可记录是否服用。打开应用时还会按本机数据生成消息，集中在消息中心查看。',
-    points: ['到点通知需要允许应用发送通知，首次会弹窗请求', '未打卡与漏打卡会生成站内提醒',
-      '打卡只记录是否服用过，不判断是否需要补服或剂量']
+    icon: '🔔',
+    title: '到饭点提醒你吃药',
+    kicker: '第五步',
+    body: '登记药时勾上每天吃的时段（比如早餐后），到点手机会弹通知。首页「今日用药」里点一下，就算记过这笔。',
+    points: ['第一次会弹窗问你要通知权限，点允许就行', '到点没打卡，消息中心会提醒你',
+      '打卡只记吃没吃，不管该吃多少'],
+    deep: '#943D55', accent: '#C05B72', soft: '#FAEAEE'
   }
 ];
 
@@ -50,11 +65,16 @@ const STEPS: GuideStep[] = [
 struct Guide {
   @State index: number = 0;
   @State returning: boolean = false;
+  private controller: SwiperController = new SwiperController();
   private context: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
 
-  async aboutToAppear(): Promise<void> {
+  aboutToAppear(): void {
     const params = router.getParams() as Record<string, boolean>;
     this.returning = params && params.fromHome === true;
+  }
+
+  private step(i: number): GuideStep {
+    return STEPS[i];
   }
 
   private async markSeen(): Promise<void> {
@@ -67,12 +87,19 @@ struct Guide {
     }
   }
 
+  private go(i: number): void {
+    if (i >= 0 && i < STEPS.length) {
+      this.controller.changeIndex(i);
+      this.index = i;
+    }
+  }
+
   private next(): void {
     if (this.index < STEPS.length - 1) {
-      this.index += 1;
-      return;
+      this.go(this.index + 1);
+    } else {
+      this.finish();
     }
-    this.finish();
   }
 
   private async finish(): Promise<void> {
@@ -81,63 +108,158 @@ struct Guide {
   }
 
   @Builder
-  private bullet(text: string) {
-    Row({ space: 8 }) {
-      Text('·').fontSize(13).fontColor('#287451').fontWeight(FontWeight.Bold)
-      Text(text).fontSize(13).fontColor('#52635A').layoutWeight(1)
-    }.width('100%').alignItems(VerticalAlign.Top).padding({ top: 4, bottom: 4 })
+  private brandBar() {
+    Row({ space: 12 }) {
+      Column() {
+        Text('💊').fontSize(22)
+      }.width(44).height(44).borderRadius(14).justifyContent(FlexAlign.Center)
+       .linearGradient({ angle: 135, colors: [['#1E6B45', 0], ['#3E9C68', 1]] })
+       .shadow({ radius: 14, color: '#261E6B45', offsetY: 5 })
+
+      Column({ space: 3 }) {
+        Text('家庭药箱').fontSize(17).fontWeight(FontWeight.Bold).fontColor('#16251F')
+        Text(this.returning ? '使用引导 · 随时重看' : '开始使用前 · 5 步上手').fontSize(12).fontColor('#7C8C83')
+      }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+
+      if (!this.returning) {
+        Text('跳过')
+          .fontSize(13).fontColor('#61726A')
+          .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+          .backgroundColor('#FFFFFF').borderRadius(20).borderWidth(1).borderColor('#DCE6DF')
+          .onClick(() => this.finish())
+      }
+    }.width('100%')
+  }
+
+  @Builder
+  private progressTrack() {
+    Column({ space: 12 }) {
+      Row({ space: 6 }) {
+        ForEach(STEPS, (item: GuideStep, i: number) => {
+          Stack({ alignContent: Alignment.Start }) {
+            Row().width('100%').height(5).borderRadius(3).backgroundColor('#DCE6DF')
+            Row().width(i <= this.index ? '100%' : '0%').height(5).borderRadius(3)
+              .linearGradient({ angle: 90, colors: [[this.step(i).deep, 0], [this.step(i).accent, 1]] })
+              .animation({ duration: 320, curve: Curve.EaseOut })
+          }.layoutWeight(1)
+        }, (item: GuideStep, i: number) => `track_${i}`)
+      }.width('100%')
+
+      Row() {
+        Text(`${this.index + 1} / ${STEPS.length}`)
+          .fontSize(12).fontColor(this.step(this.index).accent).fontWeight(FontWeight.Bold).letterSpacing(1)
+        Blank()
+        Row({ space: 12 }) {
+          ForEach(STEPS, (item: GuideStep, i: number) => {
+            Column() {
+              Text(`${i + 1}`).fontSize(10).fontWeight(FontWeight.Medium)
+                .fontColor(i === this.index ? '#FFFFFF' : (i < this.index ? this.step(i).accent : '#9AA69F'))
+            }.width(22).height(22).borderRadius(11).justifyContent(FlexAlign.Center)
+             .backgroundColor(i === this.index ? this.step(i).accent : (i < this.index ? this.step(i).soft : '#FFFFFF'))
+             .borderWidth(i === this.index ? 0 : 1)
+             .borderColor(i === this.index ? this.step(i).accent : '#DCE6DF')
+             .onClick(() => this.go(i))
+          }, (item: GuideStep, i: number) => `dot_${i}_${i === this.index}_${i < this.index}`)
+        }
+      }.width('100%')
+    }.width('100%')
+  }
+
+  @Builder
+  private pointRow(text: string, i: number) {
+    Row({ space: 12 }) {
+      Column() {
+      }.width(8).height(8).borderRadius(4)
+       .backgroundColor(this.step(i).accent).margin({ top: 7 })
+
+      Text(text).fontSize(13).fontColor('#4E5E55').lineHeight(21).layoutWeight(1)
+    }.width('100%').alignItems(VerticalAlign.Top).padding({ top: 5, bottom: 5 })
+  }
+
+  @Builder
+  private stepCard(i: number) {
+    Column() {
+      Stack({ alignContent: Alignment.End }) {
+        Column({ space: 5 }) {
+          Text(this.step(i).kicker).fontSize(12).fontColor('#FFFFFF').letterSpacing(3).opacity(0.9)
+          Text(`共 ${STEPS.length} 步`).fontSize(11).fontColor('#FFFFFF').opacity(0.75)
+        }.alignItems(HorizontalAlign.Start).padding(18).width('100%')
+
+        Column() {
+          Text(this.step(i).icon).fontSize(24)
+        }.width(50).height(50).borderRadius(17).justifyContent(FlexAlign.Center)
+         .backgroundColor('#2EFFFFFF').borderWidth(1).borderColor('#5CFFFFFF')
+         .margin({ right: 18 })
+      }.width('100%').borderRadius({ topLeft: 24, topRight: 24 })
+       .linearGradient({ angle: 120, colors: [[this.step(i).deep, 0], [this.step(i).accent, 1]] })
+
+      Scroll() {
+        Column({ space: 18 }) {
+          Column({ space: 10 }) {
+            Text(this.step(i).title).fontSize(22).fontWeight(FontWeight.Bold).fontColor('#16251F').width('100%')
+            Text(this.step(i).body).fontSize(14).fontColor('#5C6B62').lineHeight(23).width('100%')
+          }.alignItems(HorizontalAlign.Start).width('100%')
+
+          Column({ space: 4 }) {
+            ForEach(this.step(i).points, (point: string) => {
+              this.pointRow(point, i)
+            }, (point: string) => point)
+          }.width('100%').padding({ left: 16, right: 16, top: 14, bottom: 16 })
+           .backgroundColor(this.step(i).soft).borderRadius(18)
+        }.width('100%').constraintSize({ minHeight: '100%' })
+         .justifyContent(FlexAlign.Center)
+         .padding({ left: 20, right: 20, top: 20, bottom: 28 })
+      }.layoutWeight(1).width('100%').scrollBar(BarState.Off).edgeEffect(EdgeEffect.Spring)
+    }.width('100%').height('100%')
   }
 
   build() {
-    Column({ space: 18 }) {
-      Row({ space: 10 }) {
-        Text(this.returning ? '使用引导' : '开始使用前').fontSize(13).fontColor('#718078')
-        Blank()
-        Text(`${this.index + 1} / ${STEPS.length}`).fontSize(13).fontColor('#287451').fontWeight(FontWeight.Medium)
-        if (!this.returning) {
-          Text('跳过').fontSize(13).fontColor('#718078').onClick(() => this.finish())
+    Column({ space: 20 }) {
+      this.brandBar()
+
+      this.progressTrack()
+
+      Swiper(this.controller) {
+        ForEach(STEPS, (item: GuideStep, i: number) => {
+          Column() {
+            this.stepCard(i)
+          }.width('100%').height('100%')
+           .backgroundColor('#FFFFFF').borderRadius(24).clip(true)
+           .shadow({ radius: 30, color: '#14163D2A', offsetY: 14 })
+        }, (item: GuideStep, i: number) => `card_${i}`)
+      }.loop(false).indicator(false).itemSpace(12).curve(Curve.EaseOut)
+       .onAnimationStart((index: number, targetIndex: number) => {
+         this.index = targetIndex;
+       })
+       .width('100%').layoutWeight(1)
+
+      Row({ space: 12 }) {
+        if (this.index > 0) {
+          Row() {
+            Text('上一步').fontSize(15).fontColor('#4E5E55')
+          }.height(52).padding({ left: 24, right: 24 }).backgroundColor('#FFFFFF')
+           .borderRadius(16).borderWidth(1).borderColor('#DCE6DF').justifyContent(FlexAlign.Center)
+           .onClick(() => this.go(this.index - 1))
         }
+        Row() {
+          Text(this.index === STEPS.length - 1 ? '开始整理药箱' : '下一步')
+            .fontSize(15).fontWeight(FontWeight.Medium).fontColor('#FFFFFF')
+        }.layoutWeight(1).height(52).justifyContent(FlexAlign.Center)
+         .borderRadius(16)
+         .linearGradient({ angle: 90, colors: [[this.step(this.index).deep, 0], [this.step(this.index).accent, 1]] })
+         .shadow({ radius: 18, color: '#2E1E6B45', offsetY: 8 })
+         .onClick(() => this.next())
       }.width('100%')
 
       Row({ space: 6 }) {
-        ForEach(STEPS, (step: GuideStep, i: number) => {
-          Column().height(4).layoutWeight(1).borderRadius(2)
-            .backgroundColor(i <= this.index ? '#287451' : '#DDE6E0')
-        }, (step: GuideStep, i: number) => `${step.title}_${i}`)
-      }.width('100%')
+        Text('‹').fontSize(13).fontColor('#A3AFA7')
+        Text('也可以左右滑动').fontSize(11).fontColor('#A3AFA7')
+        Text('›').fontSize(13).fontColor('#A3AFA7')
+      }.width('100%').justifyContent(FlexAlign.Center)
 
-      Column({ space: 16 }) {
-        Column() {
-          Text(STEPS[this.index].icon).fontSize(30).fontColor('#287451')
-        }.width(68).height(68).borderRadius(24).backgroundColor('#EAF4ED').justifyContent(FlexAlign.Center)
-
-        Column({ space: 8 }) {
-          Text(STEPS[this.index].title).fontSize(21).fontWeight(FontWeight.Bold).fontColor('#16251F')
-            .width('100%')
-          Text(STEPS[this.index].body).fontSize(14).fontColor('#5C6B62').lineHeight(23).width('100%')
-        }.alignItems(HorizontalAlign.Start).width('100%')
-
-        Column({ space: 2 }) {
-          ForEach(STEPS[this.index].points, (point: string) => {
-            this.bullet(point)
-          }, (point: string) => point)
-        }.width('100%').padding(14).backgroundColor('#F6F9F7').borderRadius(14)
-      }.padding(20).width('100%').backgroundColor('#FFFFFF').borderRadius(20)
-
-      Blank()
-
-      Column({ space: 10 }) {
-        Button(this.index === STEPS.length - 1 ? '开始使用' : '下一步')
-          .width('100%').height(48).backgroundColor('#287451').borderRadius(14).fontSize(15)
-          .fontWeight(FontWeight.Medium).onClick(() => this.next())
-        if (this.index > 0) {
-          Text('返回上一步').fontSize(13).fontColor('#718078').onClick(() => this.index -= 1)
-        }
-      }.width('100%')
-
-      Text('全部数据保存在本机应用私有数据库 · 不提供诊断、处方、剂量或用药建议')
-        .fontSize(11).fontColor('#93A098').width('100%').textAlign(TextAlign.Center)
-    }.padding({ left: 20, right: 20, top: 24, bottom: 24 }).width('100%').height('100%')
-     .backgroundColor('#F1F5F1')
+      Text('数据仅保存在本机 · 不提供诊断、处方、剂量或用药建议')
+        .fontSize(11).fontColor('#93A098').width('100%').textAlign(TextAlign.Center).lineHeight(17)
+    }.padding({ left: 20, right: 20, top: 28, bottom: 24 }).width('100%').height('100%')
+     .linearGradient({ angle: 180, colors: [['#EDF4EF', 0], ['#F6F9F7', 0.55], ['#EAF1EC', 1]] })
   }
 }
