@@ -95,6 +95,7 @@ export class MessageKind {
   static readonly DONE: string = '已完成';
   static readonly EXPIRY: string = '效期提醒';
   static readonly REVIEW: string = '盘点提醒';
+  static readonly STOCK: string = '库存提醒';
   static readonly REPORT: string = '月度报告';
 }
 
@@ -199,6 +200,21 @@ export class AppDate {
     const now: Date = new Date();
     const shifted: Date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + delta);
     return AppDate.formatDay(shifted.getFullYear(), shifted.getMonth() + 1, shifted.getDate());
+  }
+
+  // 距效期月末还剩的天数；已过期月份返回 -1。
+  static daysUntilMonthEnd(month: string): number {
+    if (!/^\d{4}-\d{2}$/.test(month)) {
+      return -1;
+    }
+    const parts: string[] = month.split('-');
+    const year: number = Number.parseInt(parts[0], 10);
+    const mon: number = Number.parseInt(parts[1], 10);
+    const end: Date = new Date(year, mon, 0);
+    const now: Date = new Date();
+    const today: Date = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diff: number = Math.round((end.getTime() - today.getTime()) / 86400000);
+    return diff >= 0 ? diff : -1;
   }
 
   static dayLabel(day: string): string {

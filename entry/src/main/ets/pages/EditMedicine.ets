@@ -18,6 +18,9 @@ struct EditMedicine {
   @State memberName: string = '';
   @State doseSlots: string[] = [];
   @State members: Member[] = [];
+  @State unitSize: string = '';
+  @State remaining: string = '';
+  @State doseSize: string = '1';
   @State status: string = '';
   private quickOffsets: number[] = [-2, -1, 0, 1, 3, 6, 12];
   @State loading: boolean = true;
@@ -38,6 +41,9 @@ struct EditMedicine {
         this.imageUri = item.imageUri;
         this.memberName = item.memberName;
         this.doseSlots = AppDate.splitSlots(item.doseSlots);
+        this.unitSize = item.unitSize > 0 ? `${item.unitSize}` : '';
+        this.remaining = item.remaining >= 0 ? `${item.remaining}` : '';
+        this.doseSize = item.doseSize > 0 ? `${item.doseSize}` : '1';
       }
     }
     this.loading = false;
@@ -84,6 +90,34 @@ struct EditMedicine {
       this.status = '数量请填写大于或等于 0 的整数';
       return;
     }
+    let unit: number = 0;
+    if (this.unitSize.trim().length > 0) {
+      unit = Number.parseInt(this.unitSize, 10);
+      if (!Number.isFinite(unit) || unit <= 0) {
+        this.status = '每盒规格请填写大于 0 的整数，或留空';
+        return;
+      }
+    }
+    let dose: number = 1;
+    if (this.doseSize.trim().length > 0) {
+      dose = Number.parseInt(this.doseSize, 10);
+      if (!Number.isFinite(dose) || dose <= 0) {
+        this.status = '每次用量请填写大于 0 的整数';
+        return;
+      }
+    }
+    let left: number = -1;
+    if (this.remaining.trim().length > 0) {
+      left = Number.parseInt(this.remaining, 10);
+      if (!Number.isFinite(left) || left < 0) {
+        this.status = '当前剩余请填写大于或等于 0 的整数，或留空';
+        return;
+      }
+      if (unit > 0 && left > unit) {
+        this.status = '当前剩余指正在用的这盒，不应超过每盒规格';
+        return;
+      }
+    }
     const duplicated: number = await MedicineRepository.countByName(this.context, trimmed, this.editingId);
     if (duplicated > 0) {
       AlertDialog.show({
@@ -92,21 +126,22 @@ struct EditMedicine {
         primaryButton: { value: '返回修改', action: () => {} },
         secondaryButton: {
           value: '继续保存', fontColor: '#287451', action: () => {
-            this.doSave(trimmed, amount);
+            this.doSave(trimmed, amount, unit, left, dose);
           }
         }
       });
       return;
     }
-    this.doSave(trimmed, amount);
+    this.doSave(trimmed, amount, unit, left, dose);
   }
 
-  private async doSave(trimmed: string, amount: number): Promise<void> {
+  private async doSave(trimmed: string, amount: number, unit: number, left: number, dose: number): Promise<void> {
     try {
       const item: Medicine = {
         id: this.editingId, name: trimmed, category: this.category.trim(), expiryMonth: this.expiryMonth,
         quantity: amount, notes: this.notes, imageUri: this.imageUri, memberName: this.memberName,
-        reviewStatus: ReviewFilter.PENDING, doseSlots: this.doseSlots.join(','), registeredMonth: ''
+        reviewStatus: ReviewFilter.PENDING, doseSlots: this.doseSlots.join(','), registeredMonth: '',
+        unitSize: unit, remaining: left, doseSize: dose
       };
       const savedId: number = await MedicineRepository.save(this.context, item);
       await ReminderService.syncMedicine(this.context, savedId, trimmed, this.memberName, this.doseSlots);
@@ -194,6 +229,31 @@ struct EditMedicine {
               .onChange((v: string) => this.quantity = v)
               .height(44).backgroundColor('#F6F8FA').borderRadius(12).padding({ left: 12, right: 12 })
           }.width('100%')
+          Row({ space: 10 }) {
+            Column({ space: 6 }) {
+              Text('每盒规格').fontSize(12).fontColor('#64748B').fontWeight(FontWeight.Medium).width('100%')
+              TextInput({ text: this.unitSize, placeholder: '如 24' })
+                .type(InputType.Number)
+                .onChange((v: string) => this.unitSize = v)
+                .height(44).backgroundColor('#F6F8FA').borderRadius(12).padding({ left: 10, right: 10 })
+            }.layoutWeight(1)
+            Column({ space: 6 }) {
+              Text('每次用量').fontSize(12).fontColor('#64748B').fontWeight(FontWeight.Medium).width('100%')
+              TextInput({ text: this.doseSize, placeholder: '片/次' })
+                .type(InputType.Number)
+                .onChange((v: string) => this.doseSize = v)
+                .height(44).backgroundColor('#F6F8FA').borderRadius(12).padding({ left: 10, right: 10 })
+            }.layoutWeight(1)
+            Column({ space: 6 }) {
+              Text('当前剩余').fontSize(12).fontColor('#64748B').fontWeight(FontWeight.Medium).width('100%')
+              TextInput({ text: this.remaining, placeholder: '本盒' })
+                .type(InputType.Number)
+                .onChange((v: string) => this.remaining = v)
+                .height(44).backgroundColor('#F6F8FA').borderRadius(12).padding({ left: 10, right: 10 })
+            }.layoutWeight(1)
+          }.width('100%')
+          Text('填写后可估算「快用完 / 到期前用不完」。打卡按每次用量扣减当前盒，本盒吃完自动开下一盒并让数量减一；估算仅供参考，请以实物为准。')
+            .fontSize(11).fontColor('#93A098').width('100%').lineHeight(17)
         }.padding(16).width('100%').backgroundColor('#FFFFFF').borderRadius(18)
 
         Column({ space: 12 }) {

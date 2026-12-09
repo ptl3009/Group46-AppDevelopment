@@ -8,7 +8,8 @@ import { InfoRow } from '../view/Widgets';
 function blankMedicine(): Medicine {
   const blank: Medicine = {
     id: 0, name: '', category: '', expiryMonth: '', quantity: 0, notes: '',
-    imageUri: '', memberName: '', reviewStatus: ReviewFilter.PENDING, doseSlots: '', registeredMonth: ''
+    imageUri: '', memberName: '', reviewStatus: ReviewFilter.PENDING, doseSlots: '', registeredMonth: '',
+    unitSize: 0, remaining: -1, doseSize: 1
   };
   return blank;
 }
@@ -95,6 +96,20 @@ struct MedicineDetail {
     });
   }
 
+  private stockRunway(): string {
+    if (this.item.unitSize <= 0 || this.item.remaining < 0) {
+      return '';
+    }
+    const dose: number = this.item.doseSize > 0 ? this.item.doseSize : 1;
+    const total: number = this.item.remaining + (this.item.quantity > 0 ? this.item.quantity - 1 : 0) * this.item.unitSize;
+    const slots: string[] = AppDate.splitSlots(this.item.doseSlots);
+    if (slots.length === 0) {
+      return `本盒剩 ${this.item.remaining} 片，共约 ${total} 片 · 未设服用时段，无法估算可用天数`;
+    }
+    const days: number = Math.round(total / (slots.length * dose));
+    return `本盒剩 ${this.item.remaining} 片 · 含未拆共约 ${total} 片，按每次 ${dose} 片估算约可用 ${days} 天`;
+  }
+
   build() {
     Scroll() {
       Column({ space: 16 }) {
@@ -146,7 +161,21 @@ struct MedicineDetail {
             InfoRow({ label: '有效期月份', value: this.item.expiryMonth })
             Divider().color('#EEF2EF')
             InfoRow({ label: '数量', value: `${this.item.quantity}` })
-            Divider().color('#EEF2EF')
+            if (this.item.unitSize > 0) {
+              Divider().color('#EEF2EF')
+              InfoRow({ label: '每盒规格', value: `${this.item.unitSize} 片/袋` })
+              Divider().color('#EEF2EF')
+              InfoRow({ label: '每次用量', value: `${this.item.doseSize > 0 ? this.item.doseSize : 1} 片/次` })
+              Divider().color('#EEF2EF')
+              InfoRow({ label: '本盒剩余',
+                value: this.item.remaining >= 0 ?
+                  `${this.item.remaining} 片${this.item.quantity > 1 ? ` · 另有 ${this.item.quantity - 1} 盒未拆` : ' · 无未拆盒'}`
+                  : '未跟踪',
+                valueColor: this.item.remaining >= 0 ? '#1D2B24' : '#9AA69F' })
+              Divider().color('#EEF2EF')
+            } else {
+              Divider().color('#EEF2EF')
+            }
             InfoRow({ label: '成员归属', value: this.item.memberName.length > 0 ? this.item.memberName : '通用药（全家共用）' })
             Divider().color('#EEF2EF')
             InfoRow({ label: '盘点状态', value: ReviewDisplay.of(this.item.expiryMonth, this.item.reviewStatus),
@@ -158,6 +187,19 @@ struct MedicineDetail {
             InfoRow({ label: '备注', value: this.item.notes.length > 0 ? this.item.notes : '无' })
           }.padding({ left: 16, right: 16, top: 12, bottom: 12 }).width('100%')
             .backgroundColor('#FFFFFF').borderRadius(18)
+
+          if (this.stockRunway().length > 0) {
+            Column({ space: 6 }) {
+              Row({ space: 6 }) {
+                Text('📦').fontSize(13)
+                Text('库存观察').fontSize(14).fontWeight(FontWeight.Medium).fontColor('#1D2B24')
+              }.width('100%')
+              Text(this.stockRunway()).fontSize(13).fontColor('#52635A').lineHeight(21).width('100%')
+              Text('估算基于每次用量自动扣减：本盒吃完自动开下一盒、数量减一；不构成补药、停药或剂量建议，请以实物核对为准。')
+                .fontSize(11).fontColor('#93A098').width('100%').lineHeight(17)
+            }.padding(16).width('100%').backgroundColor('#F7FAF8').borderRadius(18)
+             .borderWidth(1).borderColor('#E6ECE8')
+          }
 
           Column({ space: 10 }) {
             Button(this.item.reviewStatus === ReviewFilter.CHECKED ? '改回待核查' : '标记为已检查')

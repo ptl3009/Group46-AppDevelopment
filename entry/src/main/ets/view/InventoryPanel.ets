@@ -1,6 +1,6 @@
 import { router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
-import { Medicine, MedicineQuery, MedicineRepository, MedicineStats } from '../data/MedicineRepository';
+import { Medicine, MedicineQuery, MedicineRepository, MedicineStats, StockWatch } from '../data/MedicineRepository';
 import { CategoryFilter, ExpiryFilter, MemberFilter, MedicineRouteParams } from '../common/AppUtils';
 import { MedicineCard } from './MedicineCard';
 import { ChipRow } from './ChipRow';
@@ -66,6 +66,17 @@ export struct InventoryPanel {
     this.reload();
   }
 
+  private stockLow: string[] = [];
+  private stockSlow: string[] = [];
+
+  private stockTagOf(item: Medicine): string {
+    const key: string = `${item.id}`;
+    if (this.stockSlow.indexOf(key) >= 0) {
+      return '到期前难用完';
+    }
+    return this.stockLow.indexOf(key) >= 0 ? '快用完' : '';
+  }
+
   reload(): void {
     this.load();
   }
@@ -78,6 +89,9 @@ export struct InventoryPanel {
       query.member = this.member;
       query.category = this.category;
       this.medicines = await MedicineRepository.list(this.context, query);
+      const watch: StockWatch = await MedicineRepository.stockWatch(this.context);
+      this.stockLow = watch.low;
+      this.stockSlow = watch.slowUse;
       this.stats = await MedicineRepository.stats(this.context);
       const memberList = await MedicineRepository.listMembers(this.context);
       const names: string[] = [MemberFilter.ALL, MemberFilter.COMMON];
@@ -207,6 +221,7 @@ export struct InventoryPanel {
               MedicineCard({
                 item: item,
                 showNotes: false,
+                stockTag: this.stockTagOf(item),
                 onOpen: (id: number) => this.openDetail(id)
               })
             }

@@ -5,6 +5,7 @@ import { AppDate, ReviewDisplay } from '../common/AppUtils';
 export struct MedicineCard {
   @Require @Prop item: Medicine;
   @Prop showNotes: boolean = true;
+  @Prop stockTag: string = '';
   onOpen: (id: number) => void = (id: number) => {};
 
   private displayStatus(): string {
@@ -14,7 +15,8 @@ export struct MedicineCard {
   private metaText(): string {
     const cat: string = this.item.category.length > 0 ? this.item.category : '未分类';
     const mem: string = this.item.memberName.length > 0 ? this.item.memberName : '通用药';
-    return `${cat} · ${mem} · 数量 ${this.item.quantity}`;
+    const left: string = this.item.unitSize > 0 && this.item.remaining >= 0 ? ` · 本盒剩 ${this.item.remaining} 片` : '';
+    return `${cat} · ${mem} · 数量 ${this.item.quantity}${left}`;
   }
 
   build() {
@@ -33,6 +35,12 @@ export struct MedicineCard {
             Row({ space: 8 }) {
               Text(this.item.name).fontSize(16).fontWeight(FontWeight.Medium).fontColor('#1D2B24')
                 .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
+              if (this.stockTag.length > 0) {
+                Text(this.stockTag).fontSize(10)
+                  .fontColor(this.stockTag === '快用完' ? '#B44A43' : '#A5670B')
+                  .backgroundColor(this.stockTag === '快用完' ? '#FBE9E7' : '#FBF1DE')
+                  .padding({ left: 7, right: 7, top: 3, bottom: 3 }).borderRadius(6)
+              }
               Row({ space: 3 }) {
                 Text(ReviewDisplay.icon(this.displayStatus())).fontSize(8).fontColor('#FFFFFF')
                 Text(this.displayStatus()).fontSize(10).fontColor('#FFFFFF')

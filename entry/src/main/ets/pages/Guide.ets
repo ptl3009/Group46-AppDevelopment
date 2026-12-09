@@ -3,7 +3,7 @@ import { router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 
 interface GuideStep {
-  icon: string;
+  img: Resource;
   title: string;
   kicker: string;
   body: string;
@@ -15,7 +15,7 @@ interface GuideStep {
 
 const STEPS: GuideStep[] = [
   {
-    icon: '📝',
+    img: $r('app.media.guide_step1'),
     title: '先把药登记进来',
     kicker: '第一步',
     body: '在首页点「＋ 登记药品」，填上药名和有效期月份，这盒药就进箱了。数量、备注、照片都可以不填。',
@@ -24,7 +24,7 @@ const STEPS: GuideStep[] = [
     deep: '#1E6B45', accent: '#2F8F5B', soft: '#E9F5EE'
   },
   {
-    icon: '👪',
+    img: $r('app.media.guide_step2'),
     title: '标一下是谁的药',
     kicker: '第二步',
     body: '登记时选一位家人，比如「爸爸」；全家都能吃的就留空，自动算通用药。',
@@ -33,7 +33,7 @@ const STEPS: GuideStep[] = [
     deep: '#1E5F80', accent: '#2C7BA8', soft: '#E8F2F8'
   },
   {
-    icon: '⏰',
+    img: $r('app.media.guide_step3'),
     title: '快过期的先看一眼',
     kicker: '第三步',
     body: '打开「药品清单」，顶部直接告诉你有几盒已过期、几盒本月到期。找药时可以按名字、效期、成员、分类一起筛。',
@@ -41,7 +41,7 @@ const STEPS: GuideStep[] = [
     deep: '#8A5A0B', accent: '#C08419', soft: '#FBF2E2'
   },
   {
-    icon: '📋',
+    img: $r('app.media.guide_step4'),
     title: '拿着实物逐盒核对',
     kicker: '第四步',
     body: '打开「效期盘点」，待核对的药已按「已过期」「本月到期」分好组。对着实物从第一盒勾到最后一盒，也能整组一起勾。',
@@ -50,7 +50,7 @@ const STEPS: GuideStep[] = [
     deep: '#4C3E91', accent: '#6D5BB5', soft: '#EEEBF8'
   },
   {
-    icon: '🔔',
+    img: $r('app.media.guide_step5'),
     title: '到饭点提醒你吃药',
     kicker: '第五步',
     body: '登记药时勾上每天吃的时段（比如早餐后），到点手机会弹通知。首页「今日用药」里点一下，就算记过这笔。',
@@ -77,6 +77,15 @@ struct Guide {
     return STEPS[i];
   }
 
+  private stepPos(): number {
+    const pos: number = this.index - 1;
+    return pos < 0 ? 0 : (pos > STEPS.length - 1 ? STEPS.length - 1 : pos);
+  }
+
+  private inSteps(): boolean {
+    return this.index > 0 && this.index <= STEPS.length;
+  }
+
   private async markSeen(): Promise<void> {
     try {
       const store: preferences.Preferences = await preferences.getPreferences(this.context, 'app_state');
@@ -88,14 +97,14 @@ struct Guide {
   }
 
   private go(i: number): void {
-    if (i >= 0 && i < STEPS.length) {
+    if (i >= 0 && i <= STEPS.length + 1) {
       this.controller.changeIndex(i);
       this.index = i;
     }
   }
 
   private next(): void {
-    if (this.index < STEPS.length - 1) {
+    if (this.index < STEPS.length + 1) {
       this.go(this.index + 1);
     } else {
       this.finish();
@@ -138,7 +147,7 @@ struct Guide {
         ForEach(STEPS, (item: GuideStep, i: number) => {
           Stack({ alignContent: Alignment.Start }) {
             Row().width('100%').height(5).borderRadius(3).backgroundColor('#DCE6DF')
-            Row().width(i <= this.index ? '100%' : '0%').height(5).borderRadius(3)
+            Row().width(i <= this.stepPos() ? '100%' : '0%').height(5).borderRadius(3)
               .linearGradient({ angle: 90, colors: [[this.step(i).deep, 0], [this.step(i).accent, 1]] })
               .animation({ duration: 320, curve: Curve.EaseOut })
           }.layoutWeight(1)
@@ -146,20 +155,20 @@ struct Guide {
       }.width('100%')
 
       Row() {
-        Text(`${this.index + 1} / ${STEPS.length}`)
-          .fontSize(12).fontColor(this.step(this.index).accent).fontWeight(FontWeight.Bold).letterSpacing(1)
+        Text(`${this.stepPos() + 1} / ${STEPS.length}`)
+          .fontSize(12).fontColor(this.step(this.stepPos()).accent).fontWeight(FontWeight.Bold).letterSpacing(1)
         Blank()
         Row({ space: 12 }) {
           ForEach(STEPS, (item: GuideStep, i: number) => {
             Column() {
               Text(`${i + 1}`).fontSize(10).fontWeight(FontWeight.Medium)
-                .fontColor(i === this.index ? '#FFFFFF' : (i < this.index ? this.step(i).accent : '#9AA69F'))
+                .fontColor(i === this.stepPos() ? '#FFFFFF' : (i < this.stepPos() ? this.step(i).accent : '#9AA69F'))
             }.width(22).height(22).borderRadius(11).justifyContent(FlexAlign.Center)
-             .backgroundColor(i === this.index ? this.step(i).accent : (i < this.index ? this.step(i).soft : '#FFFFFF'))
-             .borderWidth(i === this.index ? 0 : 1)
-             .borderColor(i === this.index ? this.step(i).accent : '#DCE6DF')
-             .onClick(() => this.go(i))
-          }, (item: GuideStep, i: number) => `dot_${i}_${i === this.index}_${i < this.index}`)
+             .backgroundColor(i === this.stepPos() ? this.step(i).accent : (i < this.stepPos() ? this.step(i).soft : '#FFFFFF'))
+             .borderWidth(i === this.stepPos() ? 0 : 1)
+             .borderColor(i === this.stepPos() ? this.step(i).accent : '#DCE6DF')
+             .onClick(() => this.go(i + 1))
+          }, (item: GuideStep, i: number) => `dot_${i}_${i === this.stepPos()}_${i < this.stepPos()}`)
         }
       }.width('100%')
     }.width('100%')
@@ -177,21 +186,35 @@ struct Guide {
   }
 
   @Builder
+  private coverCard() {
+    Column({ space: 16 }) {
+      Image($r('app.media.guide_cover'))
+        .width('100%').layoutWeight(1).objectFit(ImageFit.Cover)
+        .borderRadius({ topLeft: 24, topRight: 24 })
+
+      Column({ space: 8 }) {
+        Text('欢迎使用家庭药箱').fontSize(22).fontWeight(FontWeight.Bold).fontColor('#16251F').width('100%')
+        Text('把家里的药集中登记，谁在吃、什么时候到期、核对过没有，都记在本机上。接下来 5 步，一分钟看完就能上手。')
+          .fontSize(14).fontColor('#5C6B62').lineHeight(24).width('100%')
+      }.alignItems(HorizontalAlign.Start).width('100%')
+       .padding({ left: 20, right: 20, bottom: 20 })
+    }.width('100%').height('100%')
+  }
+
+  @Builder
   private stepCard(i: number) {
     Column() {
-      Stack({ alignContent: Alignment.End }) {
-        Column({ space: 5 }) {
-          Text(this.step(i).kicker).fontSize(12).fontColor('#FFFFFF').letterSpacing(3).opacity(0.9)
-          Text(`共 ${STEPS.length} 步`).fontSize(11).fontColor('#FFFFFF').opacity(0.75)
-        }.alignItems(HorizontalAlign.Start).padding(18).width('100%')
+      Stack({ alignContent: Alignment.BottomStart }) {
+        Image(this.step(i).img)
+          .width('100%').height(158).objectFit(ImageFit.Cover)
 
-        Column() {
-          Text(this.step(i).icon).fontSize(24)
-        }.width(50).height(50).borderRadius(17).justifyContent(FlexAlign.Center)
-         .backgroundColor('#2EFFFFFF').borderWidth(1).borderColor('#5CFFFFFF')
-         .margin({ right: 18 })
-      }.width('100%').borderRadius({ topLeft: 24, topRight: 24 })
-       .linearGradient({ angle: 120, colors: [[this.step(i).deep, 0], [this.step(i).accent, 1]] })
+        Row({ space: 8 }) {
+          Text(this.step(i).kicker).fontSize(13).fontColor('#FFFFFF').fontWeight(FontWeight.Bold).letterSpacing(2)
+          Blank()
+          Text(`${i + 1} / ${STEPS.length}`).fontSize(12).fontColor('#FFFFFF').opacity(0.9)
+        }.width('100%').padding({ left: 16, right: 16, top: 12, bottom: 12 })
+         .linearGradient({ angle: 180, colors: [['#00000000', 0], ['#73000000', 1]] })
+      }.width('100%').height(158)
 
       Scroll() {
         Column({ space: 18 }) {
@@ -217,9 +240,17 @@ struct Guide {
     Column({ space: 20 }) {
       this.brandBar()
 
-      this.progressTrack()
+      if (this.inSteps()) {
+        this.progressTrack()
+      }
 
       Swiper(this.controller) {
+        Column() {
+          this.coverCard()
+        }.width('100%').height('100%')
+         .backgroundColor('#FFFFFF').borderRadius(24).clip(true)
+         .shadow({ radius: 30, color: '#14163D2A', offsetY: 14 })
+
         ForEach(STEPS, (item: GuideStep, i: number) => {
           Column() {
             this.stepCard(i)
@@ -227,6 +258,21 @@ struct Guide {
            .backgroundColor('#FFFFFF').borderRadius(24).clip(true)
            .shadow({ radius: 30, color: '#14163D2A', offsetY: 14 })
         }, (item: GuideStep, i: number) => `card_${i}`)
+
+        Column({ space: 16 }) {
+          Image($r('app.media.guide_done'))
+            .width('100%').layoutWeight(1).objectFit(ImageFit.Cover)
+            .borderRadius({ topLeft: 24, topRight: 24 })
+
+          Column({ space: 8 }) {
+            Text('就这么简单，开始用吧').fontSize(22).fontWeight(FontWeight.Bold).fontColor('#16251F').width('100%')
+            Text('登记、归属、效期、盘点、打卡，五件事各就各位。药箱整理好了，随时可以回来翻「使用引导」。')
+              .fontSize(14).fontColor('#5C6B62').lineHeight(24).width('100%')
+          }.alignItems(HorizontalAlign.Start).width('100%')
+           .padding({ left: 20, right: 20, bottom: 20 })
+        }.width('100%').height('100%')
+         .backgroundColor('#FFFFFF').borderRadius(24).clip(true)
+         .shadow({ radius: 30, color: '#14163D2A', offsetY: 14 })
       }.loop(false).indicator(false).itemSpace(12).curve(Curve.EaseOut)
        .onAnimationStart((index: number, targetIndex: number) => {
          this.index = targetIndex;
@@ -242,11 +288,12 @@ struct Guide {
            .onClick(() => this.go(this.index - 1))
         }
         Row() {
-          Text(this.index === STEPS.length - 1 ? '开始整理药箱' : '下一步')
+          Text(this.index === STEPS.length + 1 ? '开始整理药箱' : (this.index === 0 ? '开始了解' : '下一步'))
             .fontSize(15).fontWeight(FontWeight.Medium).fontColor('#FFFFFF')
         }.layoutWeight(1).height(52).justifyContent(FlexAlign.Center)
          .borderRadius(16)
-         .linearGradient({ angle: 90, colors: [[this.step(this.index).deep, 0], [this.step(this.index).accent, 1]] })
+         .linearGradient({ angle: 90,
+           colors: [[this.step(this.stepPos()).deep, 0], [this.step(this.stepPos()).accent, 1]] })
          .shadow({ radius: 18, color: '#2E1E6B45', offsetY: 8 })
          .onClick(() => this.next())
       }.width('100%')

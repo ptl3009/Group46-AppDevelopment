@@ -12,7 +12,7 @@ struct Messages {
   @State summary: string = '正在读取提醒…';
   private context: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
   private kinds: string[] = [MessageKind.ALL, MessageKind.PENDING, MessageKind.MISSED,
-    MessageKind.EXPIRY, MessageKind.REVIEW, MessageKind.REPORT];
+    MessageKind.EXPIRY, MessageKind.REVIEW, MessageKind.STOCK, MessageKind.REPORT];
 
   onPageShow(): void {
     this.load();
@@ -41,6 +41,9 @@ struct Messages {
     if (kind === MessageKind.PENDING || kind === MessageKind.REVIEW) {
       return '#A5670B';
     }
+    if (kind === MessageKind.STOCK) {
+      return '#0F766E';
+    }
     return kind === MessageKind.REPORT ? '#0E7490' : '#287451';
   }
 
@@ -50,6 +53,9 @@ struct Messages {
     }
     if (kind === MessageKind.PENDING || kind === MessageKind.REVIEW) {
       return '#FBF1DE';
+    }
+    if (kind === MessageKind.STOCK) {
+      return '#DFF4F0';
     }
     return kind === MessageKind.REPORT ? '#DFF4F8' : '#EAF4ED';
   }

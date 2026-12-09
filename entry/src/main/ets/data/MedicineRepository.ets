@@ -14,6 +14,14 @@ export interface Medicine {
   reviewStatus: string;
   doseSlots: string;
   registeredMonth: string;
+  unitSize: number;
+  remaining: number;
+  doseSize: number;
+}
+
+export interface StockWatch {
+  low: string[];
+  slowUse: string[];
 }
 
 export interface NameCount {
@@ -114,7 +122,13 @@ const CREATE_MEDICINE_SQL = `CREATE TABLE IF NOT EXISTS ${MEDICINE_TABLE} (
   member_name_snapshot TEXT NOT NULL DEFAULT '',
   review_status TEXT NOT NULL DEFAULT '待核查',
   dose_slots TEXT NOT NULL DEFAULT '',
-  registered_month TEXT NOT NULL DEFAULT ''
+  registered_month TEXT NOT NULL DEFAULT '',
+  registered_day TEXT NOT NULL DEFAULT '',
+  archived INTEGER NOT NULL DEFAULT 0,
+  archived_day TEXT NOT NULL DEFAULT '',
+  unit_size INTEGER NOT NULL DEFAULT 0,
+  remaining INTEGER NOT NULL DEFAULT -1,
+  dose_size INTEGER NOT NULL DEFAULT 1
 )`;
 
 const CREATE_MEMBER_SQL = `CREATE TABLE IF NOT EXISTS ${MEMBER_TABLE} (
@@ -142,7 +156,8 @@ const CREATE_MESSAGE_SQL = `CREATE TABLE IF NOT EXISTS ${MESSAGE_TABLE} (
 )`;
 
 const COLUMNS: string[] = ['id', 'name', 'category', 'expiry_month', 'quantity', 'notes',
-  'image_uri', 'member_name_snapshot', 'review_status', 'dose_slots', 'registered_month'];
+  'image_uri', 'member_name_snapshot', 'review_status', 'dose_slots', 'registered_month',
+  'unit_size', 'remaining', 'dose_size'];
 
 export class MedicineRepository {
   private static store: relationalStore.RdbStore | null = null;
@@ -169,8 +184,21 @@ export class MedicineRepository {
         await MedicineRepository.ensureColumn(store, 'review_status', 'TEXT NOT NULL DEFAULT \'待核查\'');
         await MedicineRepository.ensureColumn(store, 'dose_slots', 'TEXT NOT NULL DEFAULT \'\'');
         await MedicineRepository.ensureColumn(store, 'registered_month', 'TEXT NOT NULL DEFAULT \'\'');
+        await MedicineRepository.ensureColumn(store, 'registered_day', 'TEXT NOT NULL DEFAULT \'\'');
+        await MedicineRepository.ensureColumn(store, 'archived', 'INTEGER NOT NULL DEFAULT 0');
+        await MedicineRepository.ensureColumn(store, 'archived_day', 'TEXT NOT NULL DEFAULT \'\'');
+        await MedicineRepository.ensureColumn(store, 'unit_size', 'INTEGER NOT NULL DEFAULT 0');
+        await MedicineRepository.ensureColumn(store, 'remaining', 'INTEGER NOT NULL DEFAULT -1');
+        await MedicineRepository.ensureColumn(store, 'dose_size', 'INTEGER NOT NULL DEFAULT 1');
+        await store.executeSql(`UPDATE ${MEDICINE_TABLE} SET remaining = unit_size
+          WHERE unit_size > 0 AND remaining > unit_size`);
         await store.executeSql(`UPDATE ${MEDICINE_TABLE} SET registered_month = '${AppDate.currentMonth()}'
           WHERE registered_month = ''`);
+        await store.executeSql(`UPDATE ${MEDICINE_TABLE} SET registered_day = COALESCE(
+          (SELECT MIN(d.log_day) FROM ${DOSE_TABLE} d WHERE d.medicine_id = ${MEDICINE_TABLE}.id),
+          CASE WHEN registered_month = '${AppDate.currentMonth()}' THEN '${AppDate.currentDay()}'
+          ELSE registered_month || '-01' END)
+          WHERE registered_day = ''`);
         MedicineRepository.store = store;
         return store;
       });
@@ -198,13 +226,17 @@ export class MedicineRepository {
       memberName: result.getString(result.getColumnIndex('member_name_snapshot')),
       reviewStatus: result.getString(result.getColumnIndex('review_status')),
       doseSlots: result.getString(result.getColumnIndex('dose_slots')),
-      registeredMonth: result.getString(result.getColumnIndex('registered_month'))
+      registeredMonth: result.getString(result.getColumnIndex('registered_month')),
+      unitSize: result.getLong(result.getColumnIndex('unit_size')),
+      remaining: result.getLong(result.getColumnIndex('remaining')),
+      doseSize: result.getLong(result.getColumnIndex('dose_size'))
     };
     return item;
   }
 
   private static buildPredicates(query: MedicineQuery, ordered: boolean): relationalStore.RdbPredicates {
     const predicates = new relationalStore.RdbPredicates(MEDICINE_TABLE);
+    predicates.equalTo('archived', 0);
     const keyword: string = query.keyword.trim();
     if (keyword.length > 0) {
       predicates.contains('name', keyword);
@@ -277,13 +309,20 @@ export class MedicineRepository {
       image_uri: item.imageUri,
       member_name_snapshot: item.memberName,
       review_status: item.reviewStatus.length > 0 ? item.reviewStatus : ReviewFilter.PENDING,
-      dose_slots: item.doseSlots
+      dose_slots: item.doseSlots,
+      unit_size: item.unitSize,
+      dose_size: item.doseSize > 0 ? item.doseSize : 1
     };
     if (item.id > 0) {
+      if (item.remaining >= 0) {
+        values['remaining'] = item.remaining;
+      }
       await store.update(values, new relationalStore.RdbPredicates(MEDICINE_TABLE).equalTo('id', item.id));
       return item.id;
     }
     values['registered_month'] = AppDate.currentMonth();
+    values['registered_day'] = AppDate.currentDay();
+    values['remaining'] = item.remaining >= 0 ? item.remaining : (item.unitSize > 0 ? item.unitSize : -1);
     const rowId: number = await store.insert(MEDICINE_TABLE, values);
     return rowId;
   }
@@ -305,13 +344,15 @@ export class MedicineRepository {
 
   static async remove(context: common.UIAbilityContext, id: number): Promise<void> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
-    await store.delete(new relationalStore.RdbPredicates(MEDICINE_TABLE).equalTo('id', id));
-    await store.delete(new relationalStore.RdbPredicates(DOSE_TABLE).equalTo('medicine_id', id));
+    const values: relationalStore.ValuesBucket = { archived: 1, archived_day: AppDate.currentDay() };
+    await store.update(values, new relationalStore.RdbPredicates(MEDICINE_TABLE).equalTo('id', id));
+    // 保留药品行与打卡历史：列表与统计默认过滤 archived，历史月份报告按归档日期还原当时在册状态。
   }
 
   static async countByName(context: common.UIAbilityContext, name: string, excludeId: number): Promise<number> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
-    const predicates = new relationalStore.RdbPredicates(MEDICINE_TABLE).equalTo('name', name.trim());
+    const predicates = new relationalStore.RdbPredicates(MEDICINE_TABLE)
+      .equalTo('name', name.trim()).equalTo('archived', 0);
     if (excludeId > 0) {
       predicates.notEqualTo('id', excludeId);
     }
@@ -329,7 +370,7 @@ export class MedicineRepository {
 
   static async stats(context: common.UIAbilityContext): Promise<MedicineStats> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
-    const result = await store.query(new relationalStore.RdbPredicates(MEDICINE_TABLE),
+    const result = await store.query(new relationalStore.RdbPredicates(MEDICINE_TABLE).equalTo('archived', 0),
       ['expiry_month', 'review_status']);
     const current: string = AppDate.currentMonth();
     const stats: MedicineStats = { total: 0, expired: 0, thisMonth: 0, pendingReview: 0 };
@@ -354,7 +395,8 @@ export class MedicineRepository {
 
   static async categories(context: common.UIAbilityContext): Promise<string[]> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
-    const result = await store.querySql(`SELECT DISTINCT category FROM ${MEDICINE_TABLE} ORDER BY category`);
+    const result = await store.querySql(
+      `SELECT DISTINCT category FROM ${MEDICINE_TABLE} WHERE archived = 0 ORDER BY category`);
     const list: string[] = [];
     try {
       while (result.goToNextRow()) {
@@ -530,6 +572,144 @@ export class MedicineRepository {
     if (rows === 0) {
       await store.insert(DOSE_TABLE, values);
     }
+    await MedicineRepository.adjustRemaining(store, medicineId, taken);
+  }
+
+  // 打卡扣减：remaining 表示“当前正在用的这盒”剩余片数，quantity 为含当前盒的总盒数。
+  // 每次扣 dose_size 片；当前盒不够时自动开下一盒（quantity 减一，从新盒补足缺口），
+  // 取消打卡对称回退（合回一盒则 quantity 加一）。未填规格或未跟踪的药不动。
+  private static async adjustRemaining(store: relationalStore.RdbStore, medicineId: number, taken: boolean): Promise<void> {
+    const result = await store.query(new relationalStore.RdbPredicates(MEDICINE_TABLE).equalTo('id', medicineId),
+      ['quantity', 'unit_size', 'remaining', 'dose_size']);
+    let unit: number = -1;
+    let remaining: number = -1;
+    let quantity: number = 0;
+    let dose: number = 1;
+    try {
+      if (result.goToFirstRow()) {
+        unit = result.getLong(result.getColumnIndex('unit_size'));
+        if (unit > 0) {
+          quantity = result.getLong(result.getColumnIndex('quantity'));
+          remaining = result.getLong(result.getColumnIndex('remaining'));
+          dose = result.getLong(result.getColumnIndex('dose_size'));
+          if (dose <= 0) {
+            dose = 1;
+          }
+        }
+      }
+    } finally {
+      result.close();
+    }
+    if (unit < 0 || remaining < 0) {
+      return;
+    }
+    let newRemaining: number = remaining;
+    let newQuantity: number = quantity;
+    if (taken) {
+      newRemaining = remaining - dose;
+      if (newRemaining < 0) {
+        if (newQuantity > 1) {
+          newQuantity -= 1;
+          newRemaining += unit;
+        } else {
+          newRemaining = 0;
+        }
+      }
+    } else {
+      newRemaining = remaining + dose;
+      if (newRemaining > unit) {
+        newQuantity += 1;
+        newRemaining -= unit;
+      }
+    }
+    if (newRemaining < 0) {
+      newRemaining = 0;
+    }
+    if (newQuantity < 0) {
+      newQuantity = 0;
+    }
+    if (newRemaining === remaining && newQuantity === quantity) {
+      return;
+    }
+    const patch: relationalStore.ValuesBucket = { remaining: newRemaining, quantity: newQuantity };
+    await store.update(patch, new relationalStore.RdbPredicates(MEDICINE_TABLE).equalTo('id', medicineId));
+  }
+
+  // 库存观察：只陈述台账算得出的事实，供用户核对实物，不构成补药或停药建议。
+  // low 为按当前用量预计约 3 天内用完；slowUse 为按当前用量预计到期前用不完，或同类囤货偏多。
+  static async stockWatch(context: common.UIAbilityContext): Promise<StockWatch> {
+    const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
+    const items: Medicine[] = await MedicineRepository.list(context, new MedicineQuery());
+    const start: string = AppDate.dayOffset(-13);
+    const recent: number[] = [];
+    for (let i = 0; i < items.length; i += 1) {
+      recent.push(0);
+    }
+    const ids: string[] = [];
+    for (let i = 0; i < items.length; i += 1) {
+      ids.push(`${items[i].id}`);
+    }
+    if (ids.length > 0) {
+      const result = await store.querySql(
+        `SELECT medicine_id, COUNT(*) AS c FROM ${DOSE_TABLE}
+         WHERE taken = 1 AND log_day >= ? GROUP BY medicine_id`, [start]);
+      try {
+        while (result.goToNextRow()) {
+          const mid: number = result.getLong(0);
+          const index: number = ids.indexOf(`${mid}`);
+          if (index >= 0) {
+            recent[index] = result.getLong(1);
+          }
+        }
+      } finally {
+        result.close();
+      }
+    }
+    const low: string[] = [];
+    const slowUse: string[] = [];
+    const catKeys: string[] = [];
+    const catVals: number[] = [];
+    for (let i = 0; i < items.length; i += 1) {
+      const item: Medicine = items[i];
+      const slots: string[] = AppDate.splitSlots(item.doseSlots);
+      if (item.unitSize > 0 && item.remaining >= 0 && slots.length > 0) {
+        const perDose: number = item.doseSize > 0 ? item.doseSize : 1;
+        const perDay: number = slots.length * perDose;
+        const daysLeft: number = recent[i] / slots.length;
+        const extra: number = item.quantity > 1 ? (item.quantity - 1) * item.unitSize : 0;
+        const total: number = item.remaining + extra;
+        const runway: number = Math.round(total / perDay);
+        if (runway <= 3 && total <= perDay * 3) {
+          low.push(`${item.id}`);
+        }
+        const window: number = AppDate.daysUntilMonthEnd(item.expiryMonth);
+        if (window >= 0 && runway > window && daysLeft >= 10) {
+          slowUse.push(`${item.id}`);
+        }
+      }
+      if (item.category.length > 0 && AppDate.diffMonths(item.expiryMonth) <= 3) {
+        const key: string = item.category;
+        const pos: number = catKeys.indexOf(key);
+        if (pos >= 0) {
+          catVals[pos] += 1;
+        } else {
+          catKeys.push(key);
+          catVals.push(1);
+        }
+      }
+    }
+    for (let i = 0; i < items.length; i += 1) {
+      const item: Medicine = items[i];
+      if (item.category.length === 0 || AppDate.diffMonths(item.expiryMonth) > 3) {
+        continue;
+      }
+      const pos: number = catKeys.indexOf(item.category);
+      if (pos >= 0 && catVals[pos] >= 3 && slowUse.indexOf(`${item.id}`) < 0) {
+        slowUse.push(`${item.id}`);
+      }
+    }
+    const watch: StockWatch = { low: low, slowUse: slowUse };
+    return watch;
   }
 
   static async clearMedicineLogs(context: common.UIAbilityContext, medicineId: number): Promise<void> {
@@ -605,14 +785,29 @@ export class MedicineRepository {
           `pending_${item.id}`, false);
       }
     }
-    const lastMonth: string = AppDate.offsetMonth(-1);
-    const report: MonthReport = await MedicineRepository.monthReport(context, lastMonth);
+    const watch: StockWatch = await MedicineRepository.stockWatch(context);
+    for (let i = 0; i < watch.low.length; i += 1) {
+      const id: number = Number.parseInt(watch.low[i], 10);
+      let stockName: string = '';
+      for (let j = 0; j < items.length; j += 1) {
+        if (items[j].id === id) {
+          stockName = items[j].name;
+        }
+      }
+      if (stockName.length > 0) {
+        created += await MedicineRepository.pushMessage(store, MessageKind.STOCK,
+          `「${stockName}」预计快用完`, '按近期打卡估算，仅供核对实物参考；是否补充请咨询医生或药师。',
+          `stock_low_${id}_${current}`, false);
+      }
+    }
+    const currentMonth: string = AppDate.currentMonth();
+    const report: MonthReport = await MedicineRepository.monthReport(context, currentMonth);
     if (report.takenTotal + report.registered + report.expiring > 0) {
-      const label: string = `${Number.parseInt(lastMonth.split('-')[1], 10)} 月`;
+      const label: string = `${Number.parseInt(currentMonth.split('-')[1], 10)} 月`;
       created += await MedicineRepository.pushMessage(store, MessageKind.REPORT,
-        `${label}药箱报告已生成`,
-        `登记 ${report.registered} 种 · 到期 ${report.expiring} 种 · 打卡 ${report.takenTotal} 次，可在底部「分析报告」查看`,
-        `report_${lastMonth}`, false);
+        `${label}药箱小结已更新`,
+        `本月登记 ${report.registered} 种 · 到期 ${report.expiring} 种 · 打卡 ${report.takenTotal} 次，可在底部「分析报告」查看`,
+        `report_${currentMonth}`, false);
     }
     return created;
   }
@@ -712,20 +907,18 @@ export class MedicineRepository {
     return new Date(year, mon, 0).getDate();
   }
 
-  private static sharesOf(items: Medicine[], byMember: boolean): NameCount[] {
-    const names: string[] = [];
-    const counts: number[] = [];
-    for (let i = 0; i < items.length; i += 1) {
-      const raw: string = byMember ? items[i].memberName : items[i].category;
-      const label: string = raw.length > 0 ? raw : (byMember ? '通用药' : '未分类');
-      const index: number = names.indexOf(label);
-      if (index >= 0) {
-        counts[index] += 1;
-      } else {
-        names.push(label);
-        counts.push(1);
-      }
+  private static shareAdd(names: string[], counts: number[], raw: string, fallback: string): void {
+    const label: string = raw.length > 0 ? raw : fallback;
+    const index: number = names.indexOf(label);
+    if (index >= 0) {
+      counts[index] += 1;
+    } else {
+      names.push(label);
+      counts.push(1);
     }
+  }
+
+  private static topShares(names: string[], counts: number[]): NameCount[] {
     const pairs: NameCount[] = [];
     for (let i = 0; i < names.length; i += 1) {
       const pair: NameCount = { name: names[i], count: counts[i] };
@@ -737,22 +930,62 @@ export class MedicineRepository {
 
   static async monthReport(context: common.UIAbilityContext, month: string): Promise<MonthReport> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
-    const items: Medicine[] = await MedicineRepository.list(context, new MedicineQuery());
     let registered: number = 0;
     let expiring: number = 0;
-    let plannedEach: number = 0;
-    for (let i = 0; i < items.length; i += 1) {
-      if (items[i].registeredMonth === month) {
-        registered += 1;
-      }
-      if (items[i].expiryMonth === month) {
-        expiring += 1;
-      }
-      if (items[i].expiryMonth >= month) {
-        plannedEach += AppDate.splitSlots(items[i].doseSlots).length;
-      }
-    }
+    const memberNames: string[] = [];
+    const memberCounts: number[] = [];
+    const categoryNames: string[] = [];
+    const categoryCounts: number[] = [];
+    // 按参考月还原：登记/到期/分布均包含后来被删除（归档）的药品，
+    // 在册判定 = 登记月不晚于参考月，且（未删除 或 删除月份晚于参考月）。
     const dayTotal: number = MedicineRepository.daysInMonth(month);
+    const plannedByDay: number[] = [];
+    for (let d = 0; d <= dayTotal; d += 1) {
+      plannedByDay.push(0);
+    }
+    const metaResult = await store.querySql(`SELECT registered_month, registered_day, expiry_month,
+      dose_slots, member_name_snapshot, category, archived, archived_day FROM ${MEDICINE_TABLE}`);
+    try {
+      while (metaResult.goToNextRow()) {
+        const regMonth: string = metaResult.getString(metaResult.getColumnIndex('registered_month'));
+        const regDay: string = metaResult.getString(metaResult.getColumnIndex('registered_day'));
+        const expiry: string = metaResult.getString(metaResult.getColumnIndex('expiry_month'));
+        const archived: number = metaResult.getLong(metaResult.getColumnIndex('archived'));
+        const archivedDay: string = metaResult.getString(metaResult.getColumnIndex('archived_day'));
+        const archivedMonth: string = archivedDay.length >= 7 ? archivedDay.substring(0, 7) : '';
+        if (regMonth === month) {
+          registered += 1;
+        }
+        if (expiry === month) {
+          expiring += 1;
+        }
+        const existed: boolean = regMonth.length === 7 && regMonth <= month &&
+          (archived === 0 || archivedMonth >= month);
+        if (existed) {
+          MedicineRepository.shareAdd(memberNames, memberCounts,
+            metaResult.getString(metaResult.getColumnIndex('member_name_snapshot')), '通用药');
+          MedicineRepository.shareAdd(categoryNames, categoryCounts,
+            metaResult.getString(metaResult.getColumnIndex('category')), '未分类');
+        }
+        const startDay: string = regDay.length > 0 ? regDay :
+          (regMonth.length === 7 ? `${regMonth}-01` : '9999-99-99');
+        const slots: number = AppDate.splitSlots(
+          metaResult.getString(metaResult.getColumnIndex('dose_slots'))).length;
+        if (slots === 0 || regMonth.length !== 7 || regMonth > month || expiry < month ||
+          startDay > `${month}-${dayTotal}`) {
+          continue;
+        }
+        const deletedInMonth: boolean = archived === 1 && archivedDay.length >= 10 && archivedMonth === month;
+        for (let d = 1; d <= dayTotal; d += 1) {
+          const dayStr: string = `${month}-${d < 10 ? '0' : ''}${d}`;
+          if (startDay <= dayStr && (!deletedInMonth || dayStr < archivedDay)) {
+            plannedByDay[d] += slots;
+          }
+        }
+      }
+    } finally {
+      metaResult.close();
+    }
     const takenByDay: number[] = [];
     for (let d = 0; d <= dayTotal; d += 1) {
       takenByDay.push(0);
@@ -783,23 +1016,56 @@ export class MedicineRepository {
       if (taken > 0) {
         activeDays += 1;
       }
-      if (plannedEach > 0 && d <= capDay) {
-        if (taken >= plannedEach) {
+      const planned: number = d <= capDay ? plannedByDay[d] : 0;
+      if (planned > 0) {
+        if (taken >= planned) {
           fullDays += 1;
         } else {
           missedDays += 1;
         }
       }
-      const cell: ReportDay = { day: d,
-        planned: (plannedEach > 0 && d <= capDay) ? plannedEach : 0, taken: taken };
+      const cell: ReportDay = { day: d, planned: planned, taken: taken };
       days.push(cell);
     }
     const report: MonthReport = {
       month: month, registered: registered, expiring: expiring, takenTotal: takenTotal,
       activeDays: activeDays, fullDays: fullDays, missedDays: missedDays, days: days,
-      memberShares: MedicineRepository.sharesOf(items, true),
-      categoryShares: MedicineRepository.sharesOf(items, false)
+      memberShares: MedicineRepository.topShares(memberNames, memberCounts),
+      categoryShares: MedicineRepository.topShares(categoryNames, categoryCounts)
     };
     return report;
+  }
+
+  // 返回不晚于当前月、且存在登记或打卡数据的月份（升序），供报告页逐月回看。
+  static async availableMonths(context: common.UIAbilityContext): Promise<string[]> {
+    const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
+    const current: string = AppDate.currentMonth();
+    const months: string[] = [];
+    const doseResult = await store.querySql(
+      `SELECT DISTINCT substr(log_day, 1, 7) AS m FROM ${DOSE_TABLE} WHERE taken = 1`);
+    try {
+      while (doseResult.goToNextRow()) {
+        const m: string = doseResult.getString(0);
+        if (m.length === 7 && m <= current && months.indexOf(m) < 0) {
+          months.push(m);
+        }
+      }
+    } finally {
+      doseResult.close();
+    }
+    const regResult = await store.querySql(
+      `SELECT DISTINCT registered_month AS m FROM ${MEDICINE_TABLE} WHERE registered_month <> ''`);
+    try {
+      while (regResult.goToNextRow()) {
+        const m: string = regResult.getString(0);
+        if (m.length === 7 && m <= current && months.indexOf(m) < 0) {
+          months.push(m);
+        }
+      }
+    } finally {
+      regResult.close();
+    }
+    months.sort();
+    return months;
   }
 }
