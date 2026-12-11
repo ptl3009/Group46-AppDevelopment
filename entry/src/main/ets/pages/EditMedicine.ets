@@ -3,7 +3,7 @@ import { promptAction, router } from '@kit.ArkUI';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { Medicine, MedicineRepository, Member } from '../data/MedicineRepository';
 import { ReminderService } from '../data/ReminderService';
-import { AppDate, DoseSlots, MedicineRouteParams, Presets, ReviewFilter } from '../common/AppUtils';
+import { AppDate, DoseSlots, MedicineRouteParams, Presets, ReminderSyncResult, ReviewFilter } from '../common/AppUtils';
 
 @Entry
 @Component
@@ -17,7 +17,6 @@ struct EditMedicine {
   @State imageUri: string = '';
   @State memberName: string = '';
   @State doseSlots: string[] = [];
-  @State customTime: string = '';
   @State members: Member[] = [];
   @State unitSize: string = '';
   @State remaining: string = '';
@@ -74,21 +73,27 @@ struct EditMedicine {
     return DoseSlots.sortByTime(list);
   }
 
-  private addCustomSlot(): void {
-    const value: string = this.customTime.trim();
-    if (!DoseSlots.isValidTime(value)) {
-      this.status = '自定义时间请按 HH:MM 填写，例如 14:30';
-      return;
-    }
-    const key: string = DoseSlots.normalize(value);
+  private addSlotAt(hour: number, minute: number): void {
+    const key: string = DoseSlots.pad(hour) + ':' + DoseSlots.pad(minute);
     if (this.doseSlots.indexOf(key) >= 0) {
       this.status = `已存在 ${key} 的打卡时间`;
       return;
     }
     this.doseSlots.push(key);
     this.doseSlots = DoseSlots.sortByTime(this.doseSlots.slice());
-    this.customTime = '';
     this.status = '';
+  }
+
+  private pickCustomTime(): void {
+    this.getUIContext().showTimePickerDialog({
+      useMilitaryTime: true,
+      selected: new Date(),
+      onAccept: (value: TimePickerResult) => {
+        if (value.hour !== undefined && value.minute !== undefined) {
+          this.addSlotAt(value.hour, value.minute);
+        }
+      }
+    });
   }
 
   private chooseImage(): void {
@@ -169,12 +174,22 @@ struct EditMedicine {
         id: this.editingId, name: trimmed, category: this.category.trim(), expiryMonth: this.expiryMonth,
         quantity: amount, notes: this.notes, imageUri: this.imageUri, memberName: this.memberName,
         reviewStatus: ReviewFilter.PENDING, doseSlots: this.doseSlots.join(','), registeredMonth: '',
-        unitSize: unit, remaining: left, doseSize: dose
+        unitSize: unit, remaining: left, doseSize: dose,
+        // 时段生效时间由 MedicineRepository.save 依据数据库旧值重新计算，此处传空占位即可
+        slotsSince: ''
       };
-      const savedId: number = await MedicineRepository.save(this.context, item);
-      await ReminderService.syncMedicine(this.context, savedId, trimmed, this.memberName, this.doseSlots);
+      await MedicineRepository.save(this.context, item);
+      const sync: ReminderSyncResult = await ReminderService.syncMedicine(this.context);
       if (this.doseSlots.length > 0) {
-        promptAction.showToast({ message: `已设置每日提醒 · ${DoseSlots.summary(this.doseSlots)}` });
+        if (sync.published === 0 && sync.errorText.length > 0) {
+          promptAction.showToast({ message: `提醒同步失败：${sync.errorText}`, duration: 3500 });
+        } else if (sync.failed > 0) {
+          promptAction.showToast({ message: `已同步 ${sync.published} 个，失败 ${sync.failed} 个：${sync.errorText}`, duration: 3500 });
+        } else if (sync.skipped > 0) {
+          promptAction.showToast({ message: `已同步 ${sync.published} 个；${sync.skipped} 个跳过（已过期或超出数量）`, duration: 3200 });
+        } else {
+          promptAction.showToast({ message: `已同步到系统日历 · ${DoseSlots.summary(this.doseSlots)}`, duration: 2500 });
+        }
       }
       router.back();
     } catch {
@@ -327,15 +342,10 @@ struct EditMedicine {
             }, (slot: string) => slot)
           }.width('100%')
           Row({ space: 8 }) {
-            TextInput({ text: this.customTime, placeholder: '自己定时间，如 14:30' })
-              .fontColor('#1D2B24').placeholderColor('#93A098')
-              .onChange((v: string) => this.customTime = v)
-              .height(40).fontSize(13).backgroundColor('#F6F8FA').borderRadius(12)
-              .padding({ left: 12, right: 12 }).layoutWeight(1)
-            Text('添加')
+            Text('＋ 滚轮选自定义时间')
               .fontSize(13).fontColor('#287451').fontWeight(FontWeight.Medium)
               .backgroundColor('#EAF4ED').padding({ left: 16, right: 16, top: 10, bottom: 10 }).borderRadius(12)
-              .onClick(() => this.addCustomSlot())
+              .onClick(() => this.pickCustomTime())
           }.width('100%')
           if (this.customSlots().length > 0) {
             Row({ space: 8 }) {
@@ -350,7 +360,7 @@ struct EditMedicine {
             }.width('100%')
           }
           if (this.doseSlots.length === 0) {
-            Text('不选则不产生用药提醒，仅作为台账记录。预设不够用时，可在上方输入任意时间。')
+            Text('不选则不产生用药提醒，仅作为台账记录。预设不够用时，可用下方滚轮添加任意时间。')
               .fontSize(11).fontColor('#93A098').width('100%')
           } else {
             Text(`已选 ${this.doseSlots.length} 个时段，到点手机会通知提醒，打开应用可打卡记录。`)

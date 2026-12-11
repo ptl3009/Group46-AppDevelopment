@@ -80,8 +80,8 @@ export struct HomePanel {
         value: '已检查并删除', fontColor: '#B44A43', action: () => {
           const targetId: number = item.id;
           MedicineRepository.setReviewStatus(this.context, targetId, ReviewFilter.CHECKED)
-            .then(() => ReminderService.cancelMedicine(this.context, targetId))
             .then(() => MedicineRepository.remove(this.context, targetId))
+            .then(() => ReminderService.rebuildAll(this.context))
             .then(() => {
               this.load();
               promptAction.showToast({ message: `已删除「${item.name}」` });

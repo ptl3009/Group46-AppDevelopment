@@ -166,6 +166,15 @@ export class DoseSlots {
   }
 }
 
+export interface ReminderSyncResult {
+  published: number;
+  failed: number;
+  skipped: number;
+  notifyOpen: boolean;
+  channel: string;
+  errorText: string;
+}
+
 export class MessageKind {
   static readonly ALL: string = '全部消息';
   static readonly PENDING: string = '今日待服';
@@ -201,6 +210,18 @@ export class AppDate {
     const year: number = Math.floor(index / 12);
     const month: number = index % 12 + 1;
     return AppDate.formatMonth(year, month);
+  }
+
+  static currentHM(): string {
+    const now: Date = new Date();
+    const h: number = now.getHours();
+    const m: number = now.getMinutes();
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+  }
+
+  static minuteOfDay(): number {
+    const now: Date = new Date();
+    return now.getHours() * 60 + now.getMinutes();
   }
 
   static diffMonths(expiryMonth: string): number {

@@ -1,6 +1,6 @@
 import { relationalStore } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
-import { AppDate, CategoryFilter, ExpiryFilter, MemberFilter, MessageKind, ReviewFilter } from '../common/AppUtils';
+import { AppDate, CategoryFilter, DoseSlots, ExpiryFilter, MemberFilter, MessageKind, ReviewFilter } from '../common/AppUtils';
 
 export interface Medicine {
   id: number;
@@ -17,6 +17,7 @@ export interface Medicine {
   unitSize: number;
   remaining: number;
   doseSize: number;
+  slotsSince: string;
 }
 
 export interface StockWatch {
@@ -130,7 +131,8 @@ const CREATE_MEDICINE_SQL = `CREATE TABLE IF NOT EXISTS ${MEDICINE_TABLE} (
   archived_day TEXT NOT NULL DEFAULT '',
   unit_size INTEGER NOT NULL DEFAULT 0,
   remaining INTEGER NOT NULL DEFAULT -1,
-  dose_size INTEGER NOT NULL DEFAULT 1
+  dose_size INTEGER NOT NULL DEFAULT 1,
+  slots_since TEXT NOT NULL DEFAULT ''
 )`;
 
 const CREATE_MEMBER_SQL = `CREATE TABLE IF NOT EXISTS ${MEMBER_TABLE} (
@@ -160,7 +162,7 @@ const CREATE_MESSAGE_SQL = `CREATE TABLE IF NOT EXISTS ${MESSAGE_TABLE} (
 
 const COLUMNS: string[] = ['id', 'name', 'category', 'expiry_month', 'quantity', 'notes',
   'image_uri', 'member_name_snapshot', 'review_status', 'dose_slots', 'registered_month',
-  'unit_size', 'remaining', 'dose_size'];
+  'unit_size', 'remaining', 'dose_size', 'slots_since'];
 
 export class MedicineRepository {
   private static store: relationalStore.RdbStore | null = null;
@@ -198,6 +200,7 @@ export class MedicineRepository {
         await MedicineRepository.ensureColumn(store, 'unit_size', 'INTEGER NOT NULL DEFAULT 0');
         await MedicineRepository.ensureColumn(store, 'remaining', 'INTEGER NOT NULL DEFAULT -1');
         await MedicineRepository.ensureColumn(store, 'dose_size', 'INTEGER NOT NULL DEFAULT 1');
+        await MedicineRepository.ensureColumn(store, 'slots_since', 'TEXT NOT NULL DEFAULT \'\'');
         await store.executeSql(`UPDATE ${MEDICINE_TABLE} SET remaining = unit_size
           WHERE unit_size > 0 AND remaining > unit_size`);
         await store.executeSql(`UPDATE ${MEDICINE_TABLE} SET registered_month = '${AppDate.currentMonth()}'
@@ -207,6 +210,8 @@ export class MedicineRepository {
           CASE WHEN registered_month = '${AppDate.currentMonth()}' THEN '${AppDate.currentDay()}'
           ELSE registered_month || '-01' END)
           WHERE registered_day = ''`);
+        await store.executeSql(`UPDATE ${MEDICINE_TABLE} SET slots_since = registered_day
+          WHERE slots_since = '' AND dose_slots <> ''`);
         MedicineRepository.store = store;
         return store;
       });
@@ -237,7 +242,8 @@ export class MedicineRepository {
       registeredMonth: result.getString(result.getColumnIndex('registered_month')),
       unitSize: result.getLong(result.getColumnIndex('unit_size')),
       remaining: result.getLong(result.getColumnIndex('remaining')),
-      doseSize: result.getLong(result.getColumnIndex('dose_size'))
+      doseSize: result.getLong(result.getColumnIndex('dose_size')),
+      slotsSince: result.getString(result.getColumnIndex('slots_since'))
     };
     return item;
   }
@@ -325,11 +331,32 @@ export class MedicineRepository {
       if (item.remaining >= 0) {
         values['remaining'] = item.remaining;
       }
+      let oldSlots: string = '';
+      let oldSince: string = '';
+      const probe = await store.query(new relationalStore.RdbPredicates(MEDICINE_TABLE).equalTo('id', item.id),
+        ['dose_slots', 'slots_since']);
+      try {
+        if (probe.goToFirstRow()) {
+          oldSlots = probe.getString(probe.getColumnIndex('dose_slots'));
+          oldSince = probe.getString(probe.getColumnIndex('slots_since'));
+        }
+      } finally {
+        probe.close();
+      }
+      if (item.doseSlots.length === 0) {
+        values['slots_since'] = '';
+      } else if (item.doseSlots !== oldSlots || oldSince.length === 0) {
+        values['slots_since'] = AppDate.currentDay() + ' ' + AppDate.currentHM();
+      } else {
+        values['slots_since'] = oldSince;
+      }
       await store.update(values, new relationalStore.RdbPredicates(MEDICINE_TABLE).equalTo('id', item.id));
       return item.id;
     }
     values['registered_month'] = AppDate.currentMonth();
     values['registered_day'] = AppDate.currentDay();
+    values['slots_since'] = item.doseSlots.length > 0 ?
+      AppDate.currentDay() + ' ' + AppDate.currentHM() : '';
     values['remaining'] = item.remaining >= 0 ? item.remaining : (item.unitSize > 0 ? item.unitSize : -1);
     const rowId: number = await store.insert(MEDICINE_TABLE, values);
     return rowId;
@@ -561,6 +588,10 @@ export class MedicineRepository {
       if (item.expiryMonth < current) {
         continue;
       }
+      // 时段从设置之日起生效：不能用今天配置的时段去判定更早日期的漏卡。
+      if (item.slotsSince.length >= 10 && day < item.slotsSince.substring(0, 10)) {
+        continue;
+      }
       const slots: string[] = AppDate.splitSlots(item.doseSlots);
       for (let j = 0; j < slots.length; j += 1) {
         const plan: DosePlan = {
@@ -752,16 +783,64 @@ export class MedicineRepository {
     return 1;
   }
 
+  // 清理历史误报：漏卡/待服消息若记录的日期早于该药时段生效日，或该药已删除，则删除。
+  private static async pruneInvalidDoseMessages(store: relationalStore.RdbStore,
+    items: Medicine[], today: string): Promise<void> {
+    const ids: string[] = [];
+    const since: string[] = [];
+    for (let i = 0; i < items.length; i += 1) {
+      ids.push(`${items[i].id}`);
+      const value: string = items[i].slotsSince;
+      since.push(value.length >= 10 ? value.substring(0, 10) : '');
+    }
+    const nowMinute: number = AppDate.minuteOfDay();
+    const result = await store.querySql(
+      `SELECT id, kind, dedup_key FROM ${MESSAGE_TABLE} WHERE kind IN (?, ?)`,
+      [MessageKind.MISSED, MessageKind.PENDING]);
+    const doomed: number[] = [];
+    try {
+      while (result.goToNextRow()) {
+        const kind: string = result.getString(result.getColumnIndex('kind'));
+        const key: string = result.getString(result.getColumnIndex('dedup_key'));
+        const parts: string[] = key.split('_');
+        if (parts.length < 3) {
+          continue;
+        }
+        const index: number = ids.indexOf(parts[1]);
+        const day: string = parts[2];
+        if (index < 0 || (since[index].length === 10 && day < since[index])) {
+          doomed.push(result.getLong(result.getColumnIndex('id')));
+          continue;
+        }
+        if (kind === MessageKind.PENDING && day === today && parts.length >= 4 &&
+          DoseSlots.minuteTotal(parts[3]) > nowMinute) {
+          doomed.push(result.getLong(result.getColumnIndex('id')));
+        }
+      }
+    } finally {
+      result.close();
+    }
+    for (let i = 0; i < doomed.length; i += 1) {
+      await store.delete(new relationalStore.RdbPredicates(MESSAGE_TABLE).equalTo('id', doomed[i]));
+    }
+  }
+
   static async generateReminders(context: common.UIAbilityContext): Promise<number> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     const items: Medicine[] = await MedicineRepository.list(context, new MedicineQuery());
     const current: string = AppDate.currentMonth();
     const today: string = AppDate.currentDay();
+    const yesterday: string = AppDate.dayOffset(-1);
+    await MedicineRepository.pruneInvalidDoseMessages(store, items, today);
     const todayPlan: DosePlan[] = await MedicineRepository.dayPlan(context, today);
     let created: number = 0;
+    const nowMinute: number = AppDate.minuteOfDay();
     for (let i = 0; i < todayPlan.length; i += 1) {
       const plan: DosePlan = todayPlan[i];
       if (plan.taken) {
+        continue;
+      }
+      if (DoseSlots.minuteTotal(plan.slot) > nowMinute) {
         continue;
       }
       created += await MedicineRepository.pushMessage(store, MessageKind.PENDING,
@@ -769,7 +848,6 @@ export class MedicineRepository {
         `归属：${plan.memberName.length > 0 ? plan.memberName : '通用药'} · 可在首页今日用药中打卡`,
         `dose_${plan.medicineId}_${today}_${plan.slot}`, false);
     }
-    const yesterday: string = AppDate.dayOffset(-1);
     const missedPlan: DosePlan[] = await MedicineRepository.dayPlan(context, yesterday);
     for (let i = 0; i < missedPlan.length; i += 1) {
       const plan: DosePlan = missedPlan[i];
@@ -956,7 +1034,7 @@ export class MedicineRepository {
       plannedByDay.push(0);
     }
     const metaResult = await store.querySql(`SELECT registered_month, registered_day, expiry_month,
-      dose_slots, member_name_snapshot, category, archived, archived_day FROM ${MEDICINE_TABLE}`);
+      dose_slots, member_name_snapshot, category, archived, archived_day, slots_since FROM ${MEDICINE_TABLE}`);
     try {
       while (metaResult.goToNextRow()) {
         const regMonth: string = metaResult.getString(metaResult.getColumnIndex('registered_month'));
@@ -979,8 +1057,12 @@ export class MedicineRepository {
           MedicineRepository.shareAdd(categoryNames, categoryCounts,
             metaResult.getString(metaResult.getColumnIndex('category')), '未分类');
         }
-        const startDay: string = regDay.length > 0 ? regDay :
+        const regDayStr: string = regDay.length > 0 ? regDay :
           (regMonth.length === 7 ? `${regMonth}-01` : '9999-99-99');
+        const sinceStr: string = metaResult.getString(metaResult.getColumnIndex('slots_since'));
+        const sinceDay: string = sinceStr.length >= 10 ? sinceStr.substring(0, 10) : '';
+        // 计划从“登记日与时段设置日中较晚者”起算，避免用后设的时段回判更早日期。
+        const startDay: string = sinceDay.length === 10 && sinceDay > regDayStr ? sinceDay : regDayStr;
         const slots: number = AppDate.splitSlots(
           metaResult.getString(metaResult.getColumnIndex('dose_slots'))).length;
         if (slots === 0 || regMonth.length !== 7 || regMonth > month || expiry < month ||
