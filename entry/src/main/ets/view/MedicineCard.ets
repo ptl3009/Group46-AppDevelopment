@@ -1,5 +1,5 @@
 import { Medicine } from '../data/MedicineRepository';
-import { AppDate, ReviewDisplay } from '../common/AppUtils';
+import { AppDate, CategoryIcons, ReviewDisplay } from '../common/AppUtils';
 
 @Component
 export struct MedicineCard {
@@ -25,10 +25,10 @@ export struct MedicineCard {
         Row({ space: 12 }) {
           if (this.item.imageUri.length > 0) {
             Image(this.item.imageUri).width(46).height(46).borderRadius(10).objectFit(ImageFit.Cover)
+              .syncLoad(true)
           } else {
-            Column() {
-              Text('药').fontSize(16).fontColor('#8FB5A1')
-            }.width(46).height(46).borderRadius(10).backgroundColor('#EEF4F0').justifyContent(FlexAlign.Center)
+            Image(CategoryIcons.of(this.item.category)).width(46).height(46).borderRadius(10)
+              .objectFit(ImageFit.Cover).backgroundColor('#EEF4F0').syncLoad(true)
           }
 
           Column({ space: 5 }) {

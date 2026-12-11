@@ -1,5 +1,6 @@
 {
   "src": [
+    "pages/Splash",
     "pages/Guide",
     "pages/Index",
     "pages/EditMedicine",

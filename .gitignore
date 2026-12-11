@@ -23,3 +23,11 @@ local.properties
 
 # Logs
 *.log
+
+# Signing materials (machine-local, must never be committed)
+*.p12
+*.cer
+*.p7b
+*.keystore
+/ohos-signing/
+/sign/

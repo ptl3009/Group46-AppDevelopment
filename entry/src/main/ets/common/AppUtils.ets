@@ -59,13 +59,91 @@ export class Presets {
   static readonly CATEGORIES: string[] = ['常用药', '外用药', '内服药', '儿童药', '慢病药', '保健品', '急救'];
 }
 
+export class CategoryIcons {
+  static readonly MEDICINE_ICONS: Resource[] = [
+    $r('app.media.medicineIcon_1'),
+    $r('app.media.medicineIcon_2'),
+    $r('app.media.medicineIcon_3'),
+    $r('app.media.medicineIcon_4'),
+    $r('app.media.medicineIcon_5'),
+    $r('app.media.medicineIcon_6'),
+    $r('app.media.medicineIcon_7')
+  ];
+
+  static of(category: string): Resource {
+    const index: number = Presets.CATEGORIES.indexOf(category);
+    return index >= 0 ? CategoryIcons.MEDICINE_ICONS[index] : CategoryIcons.MEDICINE_ICONS[0];
+  }
+}
+
+export class MemberIcons {
+  static readonly LIST: Resource[] = [
+    $r('app.media.memberIcon_1'),
+    $r('app.media.memberIcon_2'),
+    $r('app.media.memberIcon_3'),
+    $r('app.media.memberIcon_4'),
+    $r('app.media.memberIcon_5')
+  ];
+
+  static of(avatar: string): Resource {
+    const index: number = Number.parseInt(avatar, 10);
+    if (index >= 1 && index <= MemberIcons.LIST.length) {
+      return MemberIcons.LIST[index - 1];
+    }
+    return MemberIcons.LIST[0];
+  }
+}
+
 export class DoseSlots {
-  static readonly ALL: string[] = ['早餐前', '早餐后', '午餐前', '午餐后', '晚餐前', '晚餐后', '睡前'];
+  static readonly ALL: string[] = ['早餐后', '午餐后', '晚餐后', '睡前'];
+  private static readonly KEYS: string[] =
+    ['早餐前', '早餐后', '午餐前', '午餐后', '晚餐前', '晚餐后', '睡前'];
   private static readonly TIMES: string[] = ['07:30', '08:30', '11:30', '12:30', '17:30', '18:30', '21:30'];
 
+  static isCustom(slot: string): boolean {
+    return /^\d{1,2}:\d{2}$/.test(slot);
+  }
+
+  static pad(value: number): string {
+    return value < 10 ? '0' + value : `${value}`;
+  }
+
+  static normalize(slot: string): string {
+    const parts: string[] = slot.split(':');
+    return `${DoseSlots.pad(Number.parseInt(parts[0], 10))}:${DoseSlots.pad(Number.parseInt(parts[1], 10))}`;
+  }
+
+  static isValidTime(value: string): boolean {
+    if (!/^\d{1,2}:\d{2}$/.test(value)) {
+      return false;
+    }
+    const parts: string[] = value.split(':');
+    const hour: number = Number.parseInt(parts[0], 10);
+    const minute: number = Number.parseInt(parts[1], 10);
+    return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
+  }
+
   static timeOf(slot: string): string {
-    const index: number = DoseSlots.ALL.indexOf(slot);
+    if (DoseSlots.isCustom(slot)) {
+      return DoseSlots.normalize(slot);
+    }
+    const index: number = DoseSlots.KEYS.indexOf(slot);
     return index >= 0 ? DoseSlots.TIMES[index] : '08:00';
+  }
+
+  static display(slot: string): string {
+    if (DoseSlots.isCustom(slot)) {
+      return DoseSlots.normalize(slot);
+    }
+    return `${slot} ${DoseSlots.timeOf(slot)}`;
+  }
+
+  static minuteTotal(slot: string): number {
+    return DoseSlots.hourOf(slot) * 60 + DoseSlots.minuteOf(slot);
+  }
+
+  static sortByTime(slots: string[]): string[] {
+    return slots.slice().sort((a: string, b: string) => DoseSlots.minuteTotal(a) - DoseSlots.minuteTotal(b));
   }
 
   static hourOf(slot: string): number {
@@ -82,7 +160,7 @@ export class DoseSlots {
     }
     const parts: string[] = [];
     for (let i = 0; i < slots.length; i += 1) {
-      parts.push(`${slots[i]} ${DoseSlots.timeOf(slots[i])}`);
+      parts.push(DoseSlots.display(slots[i]));
     }
     return parts.join('、');
   }

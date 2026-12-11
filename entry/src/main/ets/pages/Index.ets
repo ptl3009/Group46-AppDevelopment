@@ -27,6 +27,9 @@ const TABS: TabItem[] = [
 struct Index {
   @State activeTab: number = 0;
   @State refreshTick: number = 0;
+  private edgeReadyAt: number = 0;
+  private dragStartX: number = 0;
+  private edgeHintShown: boolean = false;
   private tabsController: TabsController = new TabsController();
   private context: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
 
@@ -38,6 +41,7 @@ struct Index {
       promptAction.showToast({ message: '本地数据库初始化失败' });
     }
     this.refreshTick += 1;
+    this.edgeReadyAt = new Date().getTime() + 700;
     this.openGuideIfNeeded();
   }
 
@@ -95,12 +99,35 @@ struct Index {
         ReportPanel({ tick: this.refreshTick })
       }.tabBar(this.tabBuilder(4))
     }.barMode(BarMode.Fixed)
-     .scrollable(false)
-     .animationDuration(160)
+     .scrollable(true)
+     .animationDuration(220)
      .onChange((index: number) => {
       this.activeTab = index;
       this.refreshTick += 1;
     })
+     .onTouch((event: TouchEvent) => {
+       if (event.type === TouchType.Down) {
+         this.dragStartX = event.touches[0].x;
+         this.edgeHintShown = false;
+         return;
+       }
+       if (event.type !== TouchType.Move || this.edgeHintShown) {
+         return;
+       }
+       if (new Date().getTime() < this.edgeReadyAt) {
+         return;
+       }
+       const shift: number = event.touches[0].x - this.dragStartX;
+       const first: boolean = this.activeTab === 0;
+       const last: boolean = this.activeTab === TABS.length - 1;
+       if (first && shift > 70) {
+         this.edgeHintShown = true;
+         promptAction.showToast({ message: '已经是第一个页面啦', duration: 1200 });
+       } else if (last && shift < -70) {
+         this.edgeHintShown = true;
+         promptAction.showToast({ message: '已经是最后一个页面啦', duration: 1200 });
+       }
+     })
      .backgroundColor('#F1F5F1')
      .height('100%')
      .width('100%')

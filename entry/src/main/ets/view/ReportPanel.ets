@@ -407,7 +407,7 @@ export struct ReportPanel {
         }.width('100%')
       }.width('100%').padding(16).backgroundColor('#D8FFFFFF')
     }.width('100%')
-     .backgroundImage($r('app.media.expiry_card'), ImageRepeat.NoRepeat)
+     .backgroundImage($r('app.media.bg_5'), ImageRepeat.NoRepeat)
      .backgroundImageSize(ImageSize.Cover)
      .backgroundImagePosition(Alignment.Center)
      .borderRadius(18).clip(true)

@@ -151,6 +151,7 @@ export struct InventoryPanel {
       Column({ space: this.filterExpanded ? 12 : 0 }) {
         Row({ space: 10 }) {
           TextInput({ text: this.keyword, placeholder: '搜索药品名称' })
+            .fontColor('#1D2B24').placeholderColor('#93A098')
             .onChange((value: string) => {
               this.keyword = value;
               this.load();
@@ -225,7 +226,8 @@ export struct InventoryPanel {
                 onOpen: (id: number) => this.openDetail(id)
               })
             }
-          }, (item: Medicine) => `${item.id}_${item.reviewStatus}_${item.expiryMonth}_${this.tick}`)
+          }, (item: Medicine) => `${item.id}_${item.name}_${item.category}_${item.expiryMonth}` +
+            `_${item.quantity}_${item.remaining}_${item.reviewStatus}_${item.memberName}_${item.imageUri}`)
         }.width('100%').layoutWeight(1).scrollBar(BarState.Off)
       }
 

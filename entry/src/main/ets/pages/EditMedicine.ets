@@ -17,6 +17,7 @@ struct EditMedicine {
   @State imageUri: string = '';
   @State memberName: string = '';
   @State doseSlots: string[] = [];
+  @State customTime: string = '';
   @State members: Member[] = [];
   @State unitSize: string = '';
   @State remaining: string = '';
@@ -61,6 +62,33 @@ struct EditMedicine {
       this.doseSlots.push(slot);
     }
     this.doseSlots = this.doseSlots.slice();
+  }
+
+  private customSlots(): string[] {
+    const list: string[] = [];
+    for (let i = 0; i < this.doseSlots.length; i += 1) {
+      if (DoseSlots.isCustom(this.doseSlots[i])) {
+        list.push(this.doseSlots[i]);
+      }
+    }
+    return DoseSlots.sortByTime(list);
+  }
+
+  private addCustomSlot(): void {
+    const value: string = this.customTime.trim();
+    if (!DoseSlots.isValidTime(value)) {
+      this.status = '自定义时间请按 HH:MM 填写，例如 14:30';
+      return;
+    }
+    const key: string = DoseSlots.normalize(value);
+    if (this.doseSlots.indexOf(key) >= 0) {
+      this.status = `已存在 ${key} 的打卡时间`;
+      return;
+    }
+    this.doseSlots.push(key);
+    this.doseSlots = DoseSlots.sortByTime(this.doseSlots.slice());
+    this.customTime = '';
+    this.status = '';
   }
 
   private chooseImage(): void {
@@ -174,12 +202,14 @@ struct EditMedicine {
           Column({ space: 6 }) {
             Text('药品名称').fontSize(13).fontColor('#64748B').fontWeight(FontWeight.Medium).width('100%')
             TextInput({ text: this.name, placeholder: '例如：复方感冒灵颗粒' })
+              .fontColor('#1D2B24').placeholderColor('#93A098')
               .onChange((v: string) => this.name = v)
               .height(44).backgroundColor('#F6F8FA').borderRadius(12).padding({ left: 12, right: 12 })
           }.width('100%')
           Column({ space: 8 }) {
             Text('分类').fontSize(13).fontColor('#64748B').fontWeight(FontWeight.Medium).width('100%')
             TextInput({ text: this.category, placeholder: '可直接填写，或从下方选择' })
+              .fontColor('#1D2B24').placeholderColor('#93A098')
               .onChange((v: string) => this.category = v)
               .height(44).backgroundColor('#F6F8FA').borderRadius(12).padding({ left: 12, right: 12 })
             Scroll() {
@@ -201,6 +231,7 @@ struct EditMedicine {
           Column({ space: 6 }) {
             Text('有效期月份（YYYY-MM）').fontSize(13).fontColor('#64748B').fontWeight(FontWeight.Medium).width('100%')
             TextInput({ text: this.expiryMonth, placeholder: '例如：2027-03' })
+              .fontColor('#1D2B24').placeholderColor('#93A098')
               .onChange((v: string) => this.expiryMonth = v)
               .height(44).backgroundColor('#F6F8FA').borderRadius(12).padding({ left: 12, right: 12 })
           }.width('100%')
@@ -225,6 +256,7 @@ struct EditMedicine {
           Column({ space: 6 }) {
             Text('数量').fontSize(13).fontColor('#64748B').fontWeight(FontWeight.Medium).width('100%')
             TextInput({ text: this.quantity, placeholder: '1' })
+              .fontColor('#1D2B24').placeholderColor('#93A098')
               .type(InputType.Number)
               .onChange((v: string) => this.quantity = v)
               .height(44).backgroundColor('#F6F8FA').borderRadius(12).padding({ left: 12, right: 12 })
@@ -233,6 +265,7 @@ struct EditMedicine {
             Column({ space: 6 }) {
               Text('每盒规格').fontSize(12).fontColor('#64748B').fontWeight(FontWeight.Medium).width('100%')
               TextInput({ text: this.unitSize, placeholder: '如 24' })
+                .fontColor('#1D2B24').placeholderColor('#93A098')
                 .type(InputType.Number)
                 .onChange((v: string) => this.unitSize = v)
                 .height(44).backgroundColor('#F6F8FA').borderRadius(12).padding({ left: 10, right: 10 })
@@ -240,6 +273,7 @@ struct EditMedicine {
             Column({ space: 6 }) {
               Text('每次用量').fontSize(12).fontColor('#64748B').fontWeight(FontWeight.Medium).width('100%')
               TextInput({ text: this.doseSize, placeholder: '片/次' })
+                .fontColor('#1D2B24').placeholderColor('#93A098')
                 .type(InputType.Number)
                 .onChange((v: string) => this.doseSize = v)
                 .height(44).backgroundColor('#F6F8FA').borderRadius(12).padding({ left: 10, right: 10 })
@@ -247,6 +281,7 @@ struct EditMedicine {
             Column({ space: 6 }) {
               Text('当前剩余').fontSize(12).fontColor('#64748B').fontWeight(FontWeight.Medium).width('100%')
               TextInput({ text: this.remaining, placeholder: '本盒' })
+                .fontColor('#1D2B24').placeholderColor('#93A098')
                 .type(InputType.Number)
                 .onChange((v: string) => this.remaining = v)
                 .height(44).backgroundColor('#F6F8FA').borderRadius(12).padding({ left: 10, right: 10 })
@@ -281,16 +316,41 @@ struct EditMedicine {
           Flex({ wrap: FlexWrap.Wrap }) {
             ForEach(DoseSlots.ALL, (slot: string) => {
               Column({ space: 1 }) {
-                Text(slot).fontSize(13)
-                Text(DoseSlots.timeOf(slot)).fontSize(9).opacity(0.85)
+                Text(slot).fontSize(13).fontWeight(FontWeight.Medium)
+                  .fontColor(this.doseSlots.indexOf(slot) >= 0 ? '#FFFFFF' : '#1D2B24')
+                Text(DoseSlots.timeOf(slot)).fontSize(9)
+                  .fontColor(this.doseSlots.indexOf(slot) >= 0 ? '#F0FFFFFF' : '#6B7A71')
               }.margin({ right: 8, bottom: 8 })
                .padding({ left: 12, right: 12, top: 7, bottom: 7 }).borderRadius(16)
                .backgroundColor(this.doseSlots.indexOf(slot) >= 0 ? '#287451' : '#F1F5F1')
                .onClick(() => this.toggleSlot(slot))
             }, (slot: string) => slot)
           }.width('100%')
+          Row({ space: 8 }) {
+            TextInput({ text: this.customTime, placeholder: '自己定时间，如 14:30' })
+              .fontColor('#1D2B24').placeholderColor('#93A098')
+              .onChange((v: string) => this.customTime = v)
+              .height(40).fontSize(13).backgroundColor('#F6F8FA').borderRadius(12)
+              .padding({ left: 12, right: 12 }).layoutWeight(1)
+            Text('添加')
+              .fontSize(13).fontColor('#287451').fontWeight(FontWeight.Medium)
+              .backgroundColor('#EAF4ED').padding({ left: 16, right: 16, top: 10, bottom: 10 }).borderRadius(12)
+              .onClick(() => this.addCustomSlot())
+          }.width('100%')
+          if (this.customSlots().length > 0) {
+            Row({ space: 8 }) {
+              ForEach(this.customSlots(), (slot: string) => {
+                Row({ space: 6 }) {
+                  Text(slot).fontSize(12).fontColor('#FFFFFF')
+                  Text('×').fontSize(13).fontColor('#FFFFFF').fontWeight(FontWeight.Bold)
+                    .onClick(() => this.toggleSlot(slot))
+                }.padding({ left: 12, right: 10, top: 6, bottom: 6 }).borderRadius(14)
+                 .backgroundColor('#3E9C68')
+              }, (slot: string) => slot)
+            }.width('100%')
+          }
           if (this.doseSlots.length === 0) {
-            Text('不选则不产生用药提醒，仅作为台账记录。')
+            Text('不选则不产生用药提醒，仅作为台账记录。预设不够用时，可在上方输入任意时间。')
               .fontSize(11).fontColor('#93A098').width('100%')
           } else {
             Text(`已选 ${this.doseSlots.length} 个时段，到点手机会通知提醒，打开应用可打卡记录。`)
@@ -316,6 +376,7 @@ struct EditMedicine {
           Column({ space: 6 }) {
             Text('备注').fontSize(13).fontColor('#64748B').fontWeight(FontWeight.Medium).width('100%')
             TextInput({ text: this.notes, placeholder: '存放位置、开封日期等，可选' })
+              .fontColor('#1D2B24').placeholderColor('#93A098')
               .onChange((v: string) => this.notes = v)
               .height(44).backgroundColor('#F6F8FA').borderRadius(12).padding({ left: 12, right: 12 })
           }.width('100%')

@@ -80,12 +80,14 @@ export interface Member {
   id: number;
   name: string;
   note: string;
+  avatar: string;
 }
 
 export interface MemberStat {
   id: number;
   name: string;
   note: string;
+  avatar: string;
   total: number;
   expired: number;
   pending: number;
@@ -134,7 +136,8 @@ const CREATE_MEDICINE_SQL = `CREATE TABLE IF NOT EXISTS ${MEDICINE_TABLE} (
 const CREATE_MEMBER_SQL = `CREATE TABLE IF NOT EXISTS ${MEMBER_TABLE} (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL UNIQUE,
-  note TEXT NOT NULL DEFAULT ''
+  note TEXT NOT NULL DEFAULT '',
+  avatar TEXT NOT NULL DEFAULT ''
 )`;
 
 const CREATE_DOSE_SQL = `CREATE TABLE IF NOT EXISTS ${DOSE_TABLE} (
@@ -177,6 +180,11 @@ export class MedicineRepository {
       }).then(async (store: relationalStore.RdbStore) => {
         await store.executeSql(CREATE_MEDICINE_SQL);
         await store.executeSql(CREATE_MEMBER_SQL);
+        try {
+          await store.executeSql(`ALTER TABLE ${MEMBER_TABLE} ADD COLUMN avatar TEXT NOT NULL DEFAULT ''`);
+        } catch {
+          // 列已存在：旧版本数据库升级时属于正常情况。
+        }
         await store.executeSql(CREATE_DOSE_SQL);
         await store.executeSql(CREATE_MESSAGE_SQL);
         await MedicineRepository.ensureColumn(store, 'image_uri', 'TEXT NOT NULL DEFAULT \'\'');
@@ -411,15 +419,19 @@ export class MedicineRepository {
   static async listMembers(context: common.UIAbilityContext): Promise<Member[]> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     const result = await store.query(new relationalStore.RdbPredicates(MEMBER_TABLE).orderByAsc('id'),
-      ['id', 'name', 'note']);
+      ['id', 'name', 'note', 'avatar']);
     const members: Member[] = [];
     try {
       while (result.goToNextRow()) {
         const member: Member = {
           id: result.getLong(result.getColumnIndex('id')),
           name: result.getString(result.getColumnIndex('name')),
-          note: result.getString(result.getColumnIndex('note'))
+          note: result.getString(result.getColumnIndex('note')),
+          avatar: result.getString(result.getColumnIndex('avatar'))
         };
+        if (member.avatar.length === 0) {
+          member.avatar = `${(member.id % 5) + 1}`;
+        }
         members.push(member);
       }
     } finally {
@@ -450,7 +462,7 @@ export class MedicineRepository {
           pending += 1;
         }
       }
-      const stat: MemberStat = { id: member.id, name: member.name, note: member.note,
+      const stat: MemberStat = { id: member.id, name: member.name, note: member.note, avatar: member.avatar,
         total: total, expired: expired, pending: pending };
       stats.push(stat);
     }
@@ -469,13 +481,13 @@ export class MedicineRepository {
         commonPending += 1;
       }
     }
-    const commonStat: MemberStat = { id: 0, name: MemberFilter.COMMON, note: '全家共用的常备药品',
+    const commonStat: MemberStat = { id: 0, name: MemberFilter.COMMON, note: '全家共用的常备药品', avatar: '',
       total: commonTotal, expired: commonExpired, pending: commonPending };
     stats.unshift(commonStat);
     return stats;
   }
 
-  static async addMember(context: common.UIAbilityContext, name: string, note: string): Promise<boolean> {
+  static async addMember(context: common.UIAbilityContext, name: string, note: string, avatar: string): Promise<boolean> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     const trimmed: string = name.trim();
     if (trimmed.length === 0) {
@@ -487,7 +499,7 @@ export class MedicineRepository {
         return false;
       }
     }
-    const values: relationalStore.ValuesBucket = { name: trimmed, note: note.trim() };
+    const values: relationalStore.ValuesBucket = { name: trimmed, note: note.trim(), avatar: avatar };
     await store.insert(MEMBER_TABLE, values);
     return true;
   }

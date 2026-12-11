@@ -2,7 +2,7 @@ import { common } from '@kit.AbilityKit';
 import { promptAction, router } from '@kit.ArkUI';
 import { Medicine, MedicineRepository } from '../data/MedicineRepository';
 import { ReminderService } from '../data/ReminderService';
-import { AppDate, MedicineRouteParams, ReviewDisplay, ReviewFilter } from '../common/AppUtils';
+import { AppDate, CategoryIcons, DoseSlots, MedicineRouteParams, ReviewDisplay, ReviewFilter } from '../common/AppUtils';
 import { InfoRow } from '../view/Widgets';
 
 function blankMedicine(): Medicine {
@@ -132,10 +132,10 @@ struct MedicineDetail {
             Row({ space: 12 }) {
               if (this.item.imageUri.length > 0) {
                 Image(this.item.imageUri).width(72).height(72).borderRadius(14).objectFit(ImageFit.Cover)
+                  .syncLoad(true)
               } else {
-                Column() {
-                  Text('药').fontSize(24).fontColor('#8FB5A1')
-                }.width(72).height(72).borderRadius(14).backgroundColor('#EEF4F0').justifyContent(FlexAlign.Center)
+                Image(CategoryIcons.of(this.item.category)).width(72).height(72).borderRadius(14)
+                  .objectFit(ImageFit.Cover).backgroundColor('#EEF4F0').syncLoad(true)
               }
               Column({ space: 5 }) {
                 Text(this.item.name).fontSize(19).fontWeight(FontWeight.Bold).fontColor('#16251F')
@@ -182,7 +182,8 @@ struct MedicineDetail {
               valueColor: ReviewDisplay.color(ReviewDisplay.of(this.item.expiryMonth, this.item.reviewStatus)) })
             Divider().color('#EEF2EF')
             InfoRow({ label: '服用时段',
-              value: this.item.doseSlots.length > 0 ? this.item.doseSlots.split(',').join(' / ') : '未设置' })
+              value: this.item.doseSlots.length > 0 ?
+                DoseSlots.summary(DoseSlots.sortByTime(AppDate.splitSlots(this.item.doseSlots))) : '未设置' })
             Divider().color('#EEF2EF')
             InfoRow({ label: '备注', value: this.item.notes.length > 0 ? this.item.notes : '无' })
           }.padding({ left: 16, right: 16, top: 12, bottom: 12 }).width('100%')

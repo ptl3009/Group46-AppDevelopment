@@ -15,7 +15,6 @@ export struct HomePanel {
   @State day: string = '';
   @State hint: string = '';
   private context: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
-  private slotOrder: string[] = ['早餐前', '早餐后', '午餐前', '午餐后', '晚餐前', '晚餐后', '睡前'];
 
   aboutToAppear(): void {
     this.reload();
@@ -40,8 +39,8 @@ export struct HomePanel {
   }
 
   private sortedPlans(): DosePlan[] {
-    const order: string[] = this.slotOrder;
-    return this.plans.slice().sort((a: DosePlan, b: DosePlan) => order.indexOf(a.slot) - order.indexOf(b.slot));
+    return this.plans.slice().sort((a: DosePlan, b: DosePlan) =>
+      DoseSlots.minuteTotal(a.slot) - DoseSlots.minuteTotal(b.slot));
   }
 
   private openMessages(): void {
@@ -174,7 +173,7 @@ export struct HomePanel {
                     .fontColor(plan.taken ? '#93A098' : '#1D2B24').maxLines(1)
                     .textOverflow({ overflow: TextOverflow.Ellipsis })
                     .decoration({ type: plan.taken ? TextDecorationType.LineThrough : TextDecorationType.None })
-                  Text(`${plan.slot} ${DoseSlots.timeOf(plan.slot)} · ${plan.memberName.length > 0 ? plan.memberName : '通用药'}`)
+                  Text(`${DoseSlots.display(plan.slot)} · ${plan.memberName.length > 0 ? plan.memberName : '通用药'}`)
                     .fontSize(12).fontColor('#718078')
                 }.alignItems(HorizontalAlign.Start).layoutWeight(1)
 
@@ -223,7 +222,7 @@ export struct HomePanel {
                   .onClick(() => this.confirmCheckedDelete(item))
               }.width('100%').padding({ top: 10, bottom: 10 })
                .onClick(() => this.openDetail(item.id))
-            }, (item: Medicine) => `expired_${item.id}_${item.expiryMonth}_${this.tick}`)
+            }, (item: Medicine) => `expired_${item.id}_${item.expiryMonth}_${item.reviewStatus}_${item.name}`)
           }
 
           Text('处理仅删除本机台账记录，实物处置请按当地药品回收渠道进行。')

@@ -35,7 +35,8 @@ struct TaskGroup {
           showNotes: false,
           onOpen: (id: number) => this.onOpen(id)
         })
-      }, (item: Medicine) => `task_${item.id}_${item.reviewStatus}_${item.expiryMonth}_${this.stamp}`)
+      }, (item: Medicine) => `task_${item.id}_${item.name}_${item.reviewStatus}` +
+        `_${item.expiryMonth}_${item.quantity}_${item.remaining}_${item.imageUri}`)
     }.width('100%').padding(14).backgroundColor('#FFFFFF').borderRadius(18)
   }
 }
@@ -308,7 +309,8 @@ export struct ReviewPanel {
                   showNotes: false,
                   onOpen: (id: number) => this.openDetail(id)
                 })
-              }, (item: Medicine) => `flat_${item.id}_${item.reviewStatus}_${this.tick}`)
+              }, (item: Medicine) => `flat_${item.id}_${item.name}_${item.expiryMonth}` +
+                `_${item.reviewStatus}_${item.quantity}_${item.remaining}_${item.imageUri}`)
             }.width('100%')
           }
         }.padding(16).width('100%').backgroundColor('#FFFFFF').borderRadius(18)

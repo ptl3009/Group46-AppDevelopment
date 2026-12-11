@@ -1,7 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { promptAction } from '@kit.ArkUI';
 import { MemberStat, MedicineRepository } from '../data/MedicineRepository';
-import { AppDate } from '../common/AppUtils';
+import { AppDate, MemberIcons } from '../common/AppUtils';
 import { StatCell } from './Widgets';
 
 @Component
@@ -11,6 +11,8 @@ export struct MemberPanel {
   @State status: string = '正在读取成员标签…';
   @State inputName: string = '';
   @State inputNote: string = '';
+  @State inputAvatar: string = '1';
+  @State formOpen: boolean = false;
   private context: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
 
   aboutToAppear(): void {
@@ -55,13 +57,14 @@ export struct MemberPanel {
       promptAction.showToast({ message: '成员称呼请控制在 8 个字以内' });
       return;
     }
-    MedicineRepository.addMember(this.context, name, this.inputNote).then((ok: boolean) => {
+    MedicineRepository.addMember(this.context, name, this.inputNote, this.inputAvatar).then((ok: boolean) => {
       if (!ok) {
         promptAction.showToast({ message: '该成员标签已存在' });
         return;
       }
       this.inputName = '';
       this.inputNote = '';
+      this.inputAvatar = '1';
       this.load();
       promptAction.showToast({ message: `已添加「${name}」` });
     }).catch(() => promptAction.showToast({ message: '添加失败，请重试' }));
@@ -90,27 +93,55 @@ export struct MemberPanel {
         Text(this.status).fontSize(13).fontColor('#718078')
       }.alignItems(HorizontalAlign.Start).width('100%')
 
-      Column({ space: 10 }) {
-        Text('新增成员标签').fontSize(14).fontWeight(FontWeight.Medium).fontColor('#1D2B24').width('100%')
-        TextInput({ text: this.inputName, placeholder: '称呼，例如：妈妈' })
-          .onChange((value: string) => this.inputName = value)
-          .height(44).backgroundColor('#F6F8FA').borderRadius(12).padding({ left: 12, right: 12 })
-        TextInput({ text: this.inputNote, placeholder: '备注，可选，例如：慢病用药' })
-          .onChange((value: string) => this.inputNote = value)
-          .height(44).backgroundColor('#F6F8FA').borderRadius(12).padding({ left: 12, right: 12 })
-        Button('添加成员').width('100%').height(44).backgroundColor('#287451').borderRadius(12)
-          .fontSize(14).fontWeight(FontWeight.Medium).onClick(() => this.addMember())
-      }.padding(16).width('100%').backgroundColor('#FFFFFF').borderRadius(18)
+      Row({ space: 8 }) {
+        Text('新增成员标签').fontSize(14).fontWeight(FontWeight.Medium).fontColor('#1D2B24')
+        Blank()
+        Text(this.formOpen ? '收起' : '展开').fontSize(12).fontColor('#287451')
+          .backgroundColor('#EAF4ED').padding({ left: 12, right: 12, top: 6, bottom: 6 }).borderRadius(10)
+      }.width('100%')
+       .onClick(() => this.formOpen = !this.formOpen)
+
+      if (this.formOpen) {
+        Column({ space: 10 }) {
+          TextInput({ text: this.inputName, placeholder: '称呼，例如：妈妈' })
+            .fontColor('#1D2B24').placeholderColor('#93A098')
+            .onChange((value: string) => this.inputName = value)
+            .height(44).backgroundColor('#F6F8FA').borderRadius(12).padding({ left: 12, right: 12 })
+          TextInput({ text: this.inputNote, placeholder: '备注，可选，例如：慢病用药' })
+            .fontColor('#1D2B24').placeholderColor('#93A098')
+            .onChange((value: string) => this.inputNote = value)
+            .height(44).backgroundColor('#F6F8FA').borderRadius(12).padding({ left: 12, right: 12 })
+          Text('选个头像').fontSize(13).fontColor('#64748B').fontWeight(FontWeight.Medium).width('100%')
+          Row({ space: 12 }) {
+            ForEach(MemberIcons.LIST, (icon: Resource, i: number) => {
+              Column() {
+                Image(icon).width(40).height(40).borderRadius(20).objectFit(ImageFit.Cover).syncLoad(true)
+              }.width(52).height(52).borderRadius(26).justifyContent(FlexAlign.Center)
+               .backgroundColor('#F6F8FA')
+               .borderWidth(this.inputAvatar === (i + 1) + '' ? 2 : 0)
+               .borderColor('#287451')
+               .onClick(() => this.inputAvatar = `${i + 1}`)
+            }, (icon: Resource, i: number) => 'pick_' + i + '_' + this.inputAvatar)
+          }.width('100%')
+          Button('添加成员').width('100%').height(44).backgroundColor('#287451').borderRadius(12)
+            .fontSize(14).fontWeight(FontWeight.Medium).onClick(() => this.addMember())
+        }.padding(16).width('100%').backgroundColor('#FFFFFF').borderRadius(18)
+      }
 
       List({ space: 10 }) {
         ForEach(this.stats, (stat: MemberStat, index: number) => {
           ListItem() {
             Column({ space: 12 }) {
               Row({ space: 12 }) {
-                Column() {
-                  Text(this.initial(stat.name)).fontSize(17).fontWeight(FontWeight.Bold).fontColor('#FFFFFF')
-                }.width(40).height(40).borderRadius(20).backgroundColor(this.colorFor(index))
-                  .justifyContent(FlexAlign.Center)
+                if (stat.id > 0) {
+                  Image(MemberIcons.of(stat.avatar)).width(40).height(40).borderRadius(20)
+                    .objectFit(ImageFit.Cover).backgroundColor('#EEF4F0').syncLoad(true)
+                } else {
+                  Column() {
+                    Text(this.initial(stat.name)).fontSize(17).fontWeight(FontWeight.Bold).fontColor('#FFFFFF')
+                  }.width(40).height(40).borderRadius(20).backgroundColor(this.colorFor(index))
+                    .justifyContent(FlexAlign.Center)
+                }
 
                 Column({ space: 3 }) {
                   Text(stat.name).fontSize(16).fontWeight(FontWeight.Medium).fontColor('#1D2B24')
@@ -136,7 +167,8 @@ export struct MemberPanel {
                 .backgroundColor('#F6F9F7').borderRadius(12)
             }.width('100%').padding(14).backgroundColor('#FFFFFF').borderRadius(16)
           }
-        }, (stat: MemberStat) => `${stat.id}_${stat.name}_${stat.total}_${this.tick}`)
+        }, (stat: MemberStat) => `${stat.id}_${stat.name}_${stat.note}_${stat.avatar}_${stat.total}` +
+          `_${stat.expired}_${stat.pending}`)
       }.width('100%').layoutWeight(1).scrollBar(BarState.Off)
 
       Text('成员归属以登记时的名称快照保存，调整标签不影响历史记录。')

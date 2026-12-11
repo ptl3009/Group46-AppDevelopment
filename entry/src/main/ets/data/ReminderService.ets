@@ -82,7 +82,7 @@ export class ReminderService {
           dateTime: ReminderService.nextTrigger(DoseSlots.hourOf(slot), DoseSlots.minuteOf(slot)),
           daysOfWeek: [1, 2, 3, 4, 5, 6, 7],
           title: `用药时间 · ${name}`,
-          content: `${slot} ${DoseSlots.timeOf(slot)} · ${memberName.length > 0 ? memberName : '通用药'}，回到家庭药箱记录是否服用`,
+          content: `${DoseSlots.display(slot)} · ${memberName.length > 0 ? memberName : '通用药'}，回到家庭药箱记录是否服用`,
           notificationId: medicineId * 10 + i
         };
         const reminderId: number = await reminderAgentManager.publishReminder(request);
