@@ -1,5 +1,10 @@
 {
   "src": [
-    "pages/Index"
+    "pages/Splash",
+    "pages/Guide",
+    "pages/Index",
+    "pages/EditMedicine",
+    "pages/MedicineDetail",
+    "pages/Messages"
   ]
 }
