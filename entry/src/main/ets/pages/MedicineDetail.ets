@@ -9,7 +9,7 @@ function blankMedicine(): Medicine {
   const blank: Medicine = {
     id: 0, name: '', category: '', expiryMonth: '', quantity: 0, notes: '',
     imageUri: '', memberName: '', reviewStatus: ReviewFilter.PENDING, doseSlots: '', registeredMonth: '',
-    unitSize: 0, remaining: -1, doseSize: 1
+    unitSize: 0, remaining: -1, doseSize: 1, slotsSince: ''
   };
   return blank;
 }
@@ -86,8 +86,8 @@ struct MedicineDetail {
       primaryButton: { value: '取消', action: () => {} },
       secondaryButton: {
         value: '删除', fontColor: '#B44A43', action: () => {
-          ReminderService.cancelMedicine(this.context, target.id).then(() =>
-            MedicineRepository.remove(this.context, target.id)).then(() => {
+          MedicineRepository.remove(this.context, target.id).then(() =>
+            ReminderService.rebuildAll(this.context)).then(() => {
             promptAction.showToast({ message: '记录已删除' });
             router.back();
           }).catch(() => promptAction.showToast({ message: '删除失败，请重试' }));

@@ -23,11 +23,12 @@ export struct InfoRow {
   @Prop valueColor: string = '#1D2B24';
 
   build() {
-    Row() {
+    Row({ space: 10 }) {
       Text(this.label).fontSize(13).fontColor('#718078')
       Blank()
       Text(this.value).fontSize(13).fontColor(this.valueColor).fontWeight(FontWeight.Medium)
-    }.width('100%').padding({ top: 9, bottom: 9 })
+        .textAlign(TextAlign.End).constraintSize({ maxWidth: '66%' })
+    }.width('100%').padding({ top: 9, bottom: 9 }).alignItems(VerticalAlign.Top)
   }
 }
 

@@ -15,6 +15,10 @@
     {
       "name": "reminder_reason",
       "value": "按你设置的服药时段发送每日提醒，用于记录是否已用药"
+    },
+    {
+      "name": "calendar_reason",
+      "value": "把服药时段写入应用专属日历账户，由系统日历到点弹出用药提醒"
     }
   ]
 }
