@@ -1,0 +1,28 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "module description"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "description"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "家庭药箱"
+    },
+    {
+      "name": "reminder_reason",
+      "value": "按你设置的服药时段发送每日提醒，用于记录是否已用药"
+    },
+    {
+      "name": "EntryFormAbility_label",
+      "value": "家庭药箱卡片"
+    },
+    {
+      "name": "EntryFormAbility_desc",
+      "value": "显示今日待服药品与提醒"
+    }
+  ]
+}
