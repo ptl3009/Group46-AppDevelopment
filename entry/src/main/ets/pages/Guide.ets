@@ -65,12 +65,14 @@ const STEPS: GuideStep[] = [
 struct Guide {
   @State index: number = 0;
   @State returning: boolean = false;
+  @State fromStartup: boolean = false;
   private controller: SwiperController = new SwiperController();
   private context: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
 
   aboutToAppear(): void {
     const params = router.getParams() as Record<string, boolean>;
     this.returning = params && params.fromHome === true;
+    this.fromStartup = params && params.fromStartup === true;
   }
 
   private step(i: number): GuideStep {
@@ -113,7 +115,12 @@ struct Guide {
 
   private async finish(): Promise<void> {
     await this.markSeen();
-    router.back();
+    if (this.fromStartup) {
+      // 首次启动的引导不回退，避免路由栈里残留开屏页而反复闪屏
+      router.replaceUrl({ url: 'pages/Index' });
+    } else {
+      router.back();
+    }
   }
 
   @Builder

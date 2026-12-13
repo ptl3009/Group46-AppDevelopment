@@ -44,27 +44,35 @@
 
 **用药时段**
 * 预设时段为 4 个：早餐后（08:30）、午餐后（12:30）、晚餐后（18:30）、睡前（21:30）。
-* 预设不够用时，可在登记页输入任意 `HH:MM` 作为自定义打卡时段，重复时刻会被拦截，添加后按时间排序，可随时移除。
-* 时段同时用于系统提醒的触发时间；不选时段则不产生提醒，仅作台账记录。
+* 预设不够用时，可在登记页用滚轮选择任意 `HH:MM` 作为自定义打卡时段，重复时刻会被拦截，添加后按时间排序，可随时移除。
+* 时段同时用于系统日历提醒的触发时间；不选时段则不产生提醒，仅作台账记录。
+* 每条药品记录"时段生效日"：修改时段会重置生效时间，早于生效日的日期不会被追溯判定为漏打卡，月度报告的应打卡天数也从生效日起算。
 
 **路由页（非 Tab）**
 * `Splash` 开屏页：从 5 张背景图中随机展示一张，约 1.5 秒后自动进入主框架，也可点击提前进入。
-* `EditMedicine` 登记/编辑药品：名称、分类、效期月份（`YYYY-MM`）、数量、成员、时段（预设 + 自定义时间）、规格（每盒片数、每次用量、当前剩余）、备注、照片。
-* `MedicineDetail` 药品详情：分类图标占位、盘点状态切换、打卡历史、剩余量、编辑与删除；服用时段按时间排序并显示对应时刻。
+* `EditMedicine` 登记/编辑药品：名称、分类、效期月份（`YYYY-MM`）、数量、成员、时段（预设 + 滚轮自定义时间）、规格（每盒片数、每次用量、当前剩余）、备注、照片；保存后同步系统日历提醒并提示同步结果。
+* `MedicineDetail` 药品详情：分类图标占位、盘点状态切换、登记信息、服用时段、库存观察（按剩余量与时段估算可用天数）、编辑与删除；服用时段按时间排序并显示对应时刻。
 * `Messages` 消息中心：站内提醒（待打卡、漏打卡、到期、待核查、库存、月度小结），按类型筛选、标记已读、全部已读、删除与清空。
 * `Guide` 使用引导：首次启动自动打开（由 `preferences` 中 `guide_seen` 控制），也可从首页重复查看。
+
+**桌面卡片（Form）**
+* 支持 2×2 / 2×4 规格，显示"今日还有 x 项待服"及待服药品（含时段），点击卡片可跳回应用。
+* 进入首页或页面重新显示时，用当日未打卡计划刷新卡片数据；系统定时刷新由卡片扩展回放最近一次用药快照。
+* formId 在 `form_prefs` 中登记与清理，卡片失效（错误码 16501001）时自动移除记录。
 
 ## 🏗️ 技术栈与架构
 
 * HarmonyOS / ArkTS + ArkUI 声明式 UI（`@Entry` / `@Component` / `@State` / `@Prop @Watch`）
-* 数据持久化：`@kit.ArkData` relationalStore 本地关系型数据库 + preferences（引导状态、提醒 ID 映射）
-* 系统级提醒：`@kit.BackgroundTasksKit` reminderAgentManager + `@kit.NotificationKit`（首次使用请求通知授权，拒绝后站内消息与打卡仍可用）
+* 数据持久化：`@kit.ArkData` relationalStore 本地关系型数据库 + preferences（仅保存引导已读状态）
+* 系统级提醒：`@kit.CalendarKit` calendarManager，写入应用专属本地日历账户后由系统日历到点弹横幅（原先使用 reminderAgentManager，但手机端三方应用需向 AGC 申请开放能力且调试签名实测报 1700002，故按官方指引改用日历日程提醒）。首次保存药品时动态申请日历读写权限；拒绝后站内消息与打卡仍可用。
 * 路由：`@kit.ArkUI` router；开屏页以 `router.replaceUrl` 进入主框架，避免返回时再次看到开屏
 
 ```
 entry/src/main/ets/
 ├── entryability/EntryAbility.ets          # 应用入口（加载 pages/Splash）
 ├── entrybackupability/                    # 备份扩展
+├── EntryFormAbility/                      # 桌面卡片扩展（formId 登记与快照回放）
+├── widget/pages/MedicineCard.ets          # 桌面卡片 UI
 ├── pages/
 │   ├── Splash.ets                         # 开屏页
 │   ├── Index.ets                          # Tabs 主框架
@@ -76,7 +84,8 @@ entry/src/main/ets/
 │   └── MedicineCard.ets  ChipRow.ets  Widgets.ets
 ├── data/
 │   ├── MedicineRepository.ets             # 静态数据访问层（唯一 DB 入口）
-│   └── ReminderService.ets                # 提醒注册与取消
+│   ├── ReminderService.ets                # 提醒统一入口（转调 CalendarReminder）
+│   └── CalendarReminder.ets               # 应用专属日历账户的日程提醒全量重建
 └── common/AppUtils.ets                    # AppDate 效期计算、DoseSlots 时段、
                                            # CategoryIcons / MemberIcons、筛选常量、路由参数
 ```
@@ -84,11 +93,14 @@ entry/src/main/ets/
 设计要点：
 * 所有效期计算集中在 `AppDate`（按月比较 `YYYY-MM` 字符串），UI 层不自行推算日期。
 * 时段与触发时刻统一由 `DoseSlots` 处理：预设查表、自定义 `HH:MM` 直接归一化，展示与排序均走同一入口（`display` / `sortByTime` / `minuteTotal`）。
+* 新增字段 `slots_since` 记录时段生效时间：保存药品时若时段变更则重置为当前时刻；`dayPlan` 与报告统计从"登记日、时段生效日中较晚者"起算，避免用后设的时段回判历史漏卡；历史误报消息会在生成提醒前清理。
 * 视觉资源集中在 `resources/base/media`：`bg_1~bg_5` 用于开屏与报告卡背景，`medicineIcon_1~7` 按分类索引取用，`memberIcon_1~5` 为成员头像；图标按 `member.avatar` / 分类名索引，取值异常时回退首项。
 * 删除药品采用归档（`archived` + `archived_day`）而非物理删除，历史月份报告按归档日期还原当时在册状态。
+* 系统日历提醒在每次保存/删除药品后全量重建：只清空应用专属日历账户（不动用户日历），跳过已过期药品，每个时段生成一条每日重复、到期月月末结束的日程，上限 60 条；事件起始时间的秒与毫秒须为 0 才能触发提醒。
 * 打卡会同步扣减"当前盒"剩余片数，当前盒用尽自动开下一盒；取消打卡对称回退。
 * 列表 `ForEach` 键值包含名称、剩余量、图片等可变字段，确保编辑后卡片及时重绘。
 * 应用不做数据库版本迁移脚本，靠 `ensureColumn` 逐列 `ALTER TABLE` 兼容旧库（新增列如 `member.avatar` 亦如此）。
+* 桌面卡片数据来自 `getTodayMedications`（复用 `dayPlan` 的时段生效日与过期过滤），通过 `FormPushUtil` 全量推送到已登记的 formId；卡片点击跳转的目标包名随应用 `bundleName` 配置。
 * 首次启动为空药箱，不预置任何演示数据。
 
 ## 🗄️ 数据库
@@ -97,7 +109,7 @@ entry/src/main/ets/
 
 | 表 | 说明 |
 | --- | --- |
-| `medicine` | 药品主表，含 `expiry_month`、`member_name_snapshot`（成员归属快照）、`review_status`（待核查/已检查）、`dose_slots`（预设名或自定义 `HH:MM`，逗号分隔）、`unit_size`/`remaining`/`dose_size`（用量跟踪）、`registered_month`/`registered_day`、`archived`/`archived_day`、`image_uri` |
+| `medicine` | 药品主表，含 `expiry_month`、`member_name_snapshot`（成员归属快照）、`review_status`（待核查/已检查）、`dose_slots`（预设名或自定义 `HH:MM`，逗号分隔）、`slots_since`（时段生效时间，用于历史漏卡判定与报告起算）、`unit_size`/`remaining`/`dose_size`（用量跟踪）、`registered_month`/`registered_day`、`archived`/`archived_day`、`image_uri` |
 | `member` | 成员标签（`name` 唯一，`note` 备注，`avatar` 头像索引，为空时按 id 回退默认头像） |
 | `dose_log` | 用药打卡记录，主键 `(medicine_id, log_day, slot)` |
 | `app_message` | 站内消息，`dedup_key` 唯一，用于同类提醒去重 |
@@ -108,9 +120,9 @@ entry/src/main/ets/
 
 1. 用 DevEco Studio 打开本目录，等待 `ohpm` 依赖同步完成。
 2. 配置调试签名：`File > Project Structure > Signing Configs` 登录华为账号后使用自动签名，生成 `default` 签名配置。**签名材料（证书、profile、p12 及口令）属于本机私有文件，保存在用户目录下的 `.ohos/config` 中，不要提交到仓库。**
-3. 连接真机或启动模拟器后直接 Run。命令行 `hvigorw assembleHap` 需先将 `DEVECO_SDK_HOME` 指向 IDE 自带 sdk 目录。
+3. 连接真机或启动模拟器后直接 Run。命令行 `hvigorw assembleHap` 需先将 `DEVECO_SDK_HOME` 指向 IDE 自带 sdk 目录；若 hvigor 守护进程连接超时可加 `--no-daemon`，并确保 `java` 在 PATH 中（可用 IDE 自带的 `jbr/bin`），否则 HAP 打包阶段会报 `spawn java ENOENT`。
 
-已声明权限：`ohos.permission.PUBLISH_AGENT_REMINDER`（用于按时段推送用药提醒，`module.json5` 中附用途说明）。
+已声明权限：`ohos.permission.READ_CALENDAR` 与 `ohos.permission.WRITE_CALENDAR`（均为 `when: inuse`，用于向应用专属日历账户写入用药提醒，`module.json5` 中附用途说明；首次保存药品时动态申请）。
 
 ## 📁 其他
 

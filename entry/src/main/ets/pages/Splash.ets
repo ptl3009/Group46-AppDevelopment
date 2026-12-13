@@ -14,8 +14,10 @@ struct Splash {
   @State pick: number = 0;
   @State shown: boolean = false;
   private timer: number = -1;
+  private navigating: boolean = false;
 
   aboutToAppear(): void {
+    this.navigating = false;
     this.pick = Math.floor(Math.random() * SPLASH_IMAGES.length);
     setTimeout(() => {
       this.shown = true;
@@ -33,6 +35,10 @@ struct Splash {
   }
 
   private gotoMain(): void {
+    if (this.navigating) {
+      return;
+    }
+    this.navigating = true;
     if (this.timer >= 0) {
       clearTimeout(this.timer);
       this.timer = -1;

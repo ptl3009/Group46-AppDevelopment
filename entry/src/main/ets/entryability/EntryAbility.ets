@@ -6,7 +6,10 @@ import { MedicineRepository } from '../data/MedicineRepository';
 const DOMAIN = 0x0000;
 
 export default class EntryAbility extends UIAbility {
+  private cardLaunchWant: Want | null = null;
+
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    this.cardLaunchWant = want;
     hilog.info(DOMAIN, 'familyMedicine', '%{public}s', 'Ability onCreate');
     MedicineRepository.initialize(this.context).catch((error: Error) => {
       hilog.error(DOMAIN, 'familyMedicine', 'RDB initialization failed: %{public}s', error.message);
@@ -18,7 +21,17 @@ export default class EntryAbility extends UIAbility {
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
-    windowStage.loadContent('pages/Splash', (err) => {
+    // 桌面卡片点击带 target=home 时直接进入主框架，避免重复展示开屏页
+    let page: string = 'pages/Splash';
+    try {
+      const target: string = this.cardLaunchWant?.parameters?.['target'] as string;
+      if (target === 'home') {
+        page = 'pages/Index';
+      }
+    } catch {
+      // 无参数时保持原有开屏流程。
+    }
+    windowStage.loadContent(page, (err) => {
       if (err.code) {
         hilog.error(DOMAIN, 'familyMedicine', 'Failed to load content: %{public}s', JSON.stringify(err));
       }
