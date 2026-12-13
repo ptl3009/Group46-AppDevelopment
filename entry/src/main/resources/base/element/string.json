@@ -19,6 +19,14 @@
     {
       "name": "calendar_reason",
       "value": "把服药时段写入应用专属日历账户，由系统日历到点弹出用药提醒"
+    },
+    {
+      "name": "EntryFormAbility_label",
+      "value": "家庭药箱卡片"
+    },
+    {
+      "name": "EntryFormAbility_desc",
+      "value": "显示今日待服药品与提醒"
     }
   ]
 }

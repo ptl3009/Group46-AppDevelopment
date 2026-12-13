@@ -101,6 +101,12 @@ export interface MedicineStats {
   pendingReview: number;
 }
 
+// 桌面卡片展示项：合并同一药品的多个待服时段
+export interface TodayMedItem {
+  name: string;
+  time: string;
+}
+
 export class MedicineQuery {
   keyword: string = '';
   expiry: string = ExpiryFilter.ALL;
@@ -170,6 +176,36 @@ export class MedicineRepository {
 
   static async initialize(context: common.UIAbilityContext): Promise<void> {
     await MedicineRepository.getStore(context);
+  }
+
+  // 桌面卡片数据源：今日未打卡的用药计划，按药品合并时段。
+  // 复用 dayPlan，因此时段生效日与过期过滤规则与首页一致。
+  static async getTodayMedications(context: common.UIAbilityContext): Promise<TodayMedItem[]> {
+    try {
+      const today: string = AppDate.currentDay();
+      const plans: DosePlan[] = await MedicineRepository.dayPlan(context, today);
+      const pendingPlans: DosePlan[] = [];
+      for (let i = 0; i < plans.length; i += 1) {
+        if (!plans[i].taken) {
+          pendingPlans.push(plans[i]);
+        }
+      }
+      const uniqueMeds: TodayMedItem[] = [];
+      const seenNames: string[] = [];
+      for (let i = 0; i < pendingPlans.length; i += 1) {
+        const plan: DosePlan = pendingPlans[i];
+        const nameIndex: number = seenNames.indexOf(plan.name);
+        if (nameIndex < 0) {
+          seenNames.push(plan.name);
+          uniqueMeds.push({ name: plan.name, time: plan.slot });
+        } else {
+          uniqueMeds[nameIndex].time = uniqueMeds[nameIndex].time + ', ' + plan.slot;
+        }
+      }
+      return uniqueMeds;
+    } catch {
+      return [];
+    }
   }
 
   private static async getStore(context: common.UIAbilityContext): Promise<relationalStore.RdbStore> {
