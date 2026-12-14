@@ -110,6 +110,18 @@ export class FormPushUtil {
         slots: item.slots,
         done: item.done
       }));
+      // 卡片按服药时间从早到晚展示；同一时段再按药名排序，保证顺序稳定不乱跳。
+      // minuteTotal 同时兼容预设时段（早餐后等）与自定义时间（HH:mm）。
+      cardItems.sort((a: CardMedPayload, b: CardMedPayload): number => {
+        const byTime: number = DoseSlots.minuteTotal(a.time) - DoseSlots.minuteTotal(b.time);
+        if (byTime !== 0) {
+          return byTime;
+        }
+        if (a.name < b.name) {
+          return -1;
+        }
+        return a.name > b.name ? 1 : 0;
+      });
       hilog.info(0x0000, CARD_TAG, 'buildCardData total=%{public}d payload=%{public}s',
         all.length, JSON.stringify(cardItems));
 
