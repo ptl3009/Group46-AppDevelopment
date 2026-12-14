@@ -105,10 +105,10 @@ export interface MedicineStats {
 export interface TodayMedItem {
   name: string;
   time: string;
-  // 打卡所需的原始键值。同一药品可能合并多个时段，用逗号分隔同步传递。
+  // 打卡所需的原始键值。每条只代表一个时段，slots 为单个时段名。
   medicineId: number;
   slots: string;
-  // 该药品当日所有时段是否都已打卡。卡片据此显示实心勾/空心圈。
+  // 该时段是否已打卡。卡片据此显示实心勾/空心圈。
   done: boolean;
 }
 
@@ -124,6 +124,8 @@ const MEDICINE_TABLE = 'medicine';
 const MEMBER_TABLE = 'member';
 const DOSE_TABLE = 'dose_log';
 const MESSAGE_TABLE = 'app_message';
+// 桌面卡片登记表：存于数据库而非 preferences，保证卡片扩展进程与应用主进程跨进程实时共享。
+const CARD_FORM_TABLE = 'card_form';
 
 const CREATE_MEDICINE_SQL = `CREATE TABLE IF NOT EXISTS ${MEDICINE_TABLE} (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -171,6 +173,11 @@ const CREATE_MESSAGE_SQL = `CREATE TABLE IF NOT EXISTS ${MESSAGE_TABLE} (
   is_read INTEGER NOT NULL DEFAULT 0
 )`;
 
+const CREATE_CARD_FORM_SQL = `CREATE TABLE IF NOT EXISTS ${CARD_FORM_TABLE} (
+  form_id TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL
+)`;
+
 const COLUMNS: string[] = ['id', 'name', 'category', 'expiry_month', 'quantity', 'notes',
   'image_uri', 'member_name_snapshot', 'review_status', 'dose_slots', 'registered_month',
   'unit_size', 'remaining', 'dose_size', 'slots_since'];
@@ -183,37 +190,67 @@ export class MedicineRepository {
     await MedicineRepository.getStore(context);
   }
 
-  // 桌面卡片数据源：今日全部用药计划（含已打卡），按药品合并时段。
-  // 返回全部而非仅待服，卡片页数才不会因打卡而变化；done 表示该药所有时段均已打卡。
+  // ===== 桌面卡片 formId 登记（存数据库，跨进程共享）=====
+  // 卡片扩展进程 addFormId 写入，应用主进程 pushToday 读取，
+  // 用数据库而非 preferences，避免各进程内存缓存不一致导致推送落空。
+  static async addCardForm(context: common.Context, formId: string): Promise<void> {
+    try {
+      const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
+      const values: relationalStore.ValuesBucket = {
+        'form_id': formId,
+        'created_at': AppDate.currentDay()
+      };
+      await store.insert(CARD_FORM_TABLE, values, relationalStore.ConflictResolution.ON_CONFLICT_REPLACE);
+    } catch (e) {
+      console.error('>>> 【卡片ID登记失败】:', JSON.stringify(e));
+    }
+  }
+
+  static async removeCardForm(context: common.Context, formId: string): Promise<void> {
+    try {
+      const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
+      await store.delete(new relationalStore.RdbPredicates(CARD_FORM_TABLE).equalTo('form_id', formId));
+    } catch (e) {
+      console.error('>>> 【卡片ID清理失败】:', JSON.stringify(e));
+    }
+  }
+
+  static async listCardForms(context: common.Context): Promise<string[]> {
+    try {
+      const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
+      const result = await store.query(new relationalStore.RdbPredicates(CARD_FORM_TABLE), ['form_id']);
+      const ids: string[] = [];
+      while (result.goToNextRow()) {
+        ids.push(result.getString(result.getColumnIndex('form_id')));
+      }
+      result.close();
+      return ids;
+    } catch (e) {
+      console.error('>>> 【卡片ID读取失败】:', JSON.stringify(e));
+      return [];
+    }
+  }
+
+  // 桌面卡片数据源：今日全部用药计划（含已打卡），每个时段独立一条。
+  // 例如同一药品设置早餐后/午餐后/晚餐后，卡片会显示三行，各自独立打卡/撤销。
+  // 返回全部而非仅待服，卡片页数才不会因打卡而变化；done 表示该时段是否已打卡。
   // 复用 dayPlan，因此时段生效日与过期过滤规则与首页一致。
   static async getTodayMedications(context: common.Context): Promise<TodayMedItem[]> {
     try {
       const today: string = AppDate.currentDay();
       const plans: DosePlan[] = await MedicineRepository.dayPlan(context, today);
-      const uniqueMeds: TodayMedItem[] = [];
+      const items: TodayMedItem[] = [];
       for (let i = 0; i < plans.length; i += 1) {
         const plan: DosePlan = plans[i];
-        let found: number = -1;
-        for (let j = 0; j < uniqueMeds.length; j += 1) {
-          if (uniqueMeds[j].medicineId === plan.medicineId) {
-            found = j;
-            break;
-          }
-        }
-        if (found < 0) {
-          uniqueMeds.push({
-            name: plan.name, time: plan.slot,
-            medicineId: plan.medicineId, slots: plan.slot,
-            done: plan.taken
-          });
-        } else {
-          uniqueMeds[found].time = uniqueMeds[found].time + ', ' + plan.slot;
-          uniqueMeds[found].slots = uniqueMeds[found].slots + ',' + plan.slot;
-          // 只有所有时段都打卡，药品才算完成
-          uniqueMeds[found].done = uniqueMeds[found].done && plan.taken;
-        }
+        items.push({
+          name: plan.name,
+          time: plan.slot,
+          medicineId: plan.medicineId,
+          slots: plan.slot,
+          done: plan.taken
+        });
       }
-      return uniqueMeds;
+      return items;
     } catch {
       return [];
     }
@@ -236,6 +273,7 @@ export class MedicineRepository {
         }
         await store.executeSql(CREATE_DOSE_SQL);
         await store.executeSql(CREATE_MESSAGE_SQL);
+        await store.executeSql(CREATE_CARD_FORM_SQL);
         await MedicineRepository.ensureColumn(store, 'image_uri', 'TEXT NOT NULL DEFAULT \'\'');
         await MedicineRepository.ensureColumn(store, 'member_name_snapshot', 'TEXT NOT NULL DEFAULT \'\'');
         await MedicineRepository.ensureColumn(store, 'review_status', 'TEXT NOT NULL DEFAULT \'待核查\'');
