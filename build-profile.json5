@@ -5,13 +5,13 @@
         "name": "default",
         "type": "HarmonyOS",
         "material": {
-          "certpath": "sign/default_Group46-AppDevelopment_GWVOqAq33eZvaQKIPOAuf0BsAaac_gxX_Z994CBo8RA=.cer",
+          "certpath": "sign/你的证书文件名.cer",
           "keyAlias": "debugKey",
-          "keyPassword": "0000001BEFD587FD500B42A5AE48CFE9C0B9444574A727EC04F12179977F9DD9D2A08F7C6670229B0E3B5C",
-          "profile": "sign/default_Group46-AppDevelopment_GWVOqAq33eZvaQKIPOAuf0BsAaac_gxX_Z994CBo8RA=.p7b",
+          "keyPassword": "你的keyPassword",
+          "profile": "sign/你的profile文件名.p7b",
           "signAlg": "SHA256withECDSA",
-          "storeFile": "sign/default_Group46-AppDevelopment_GWVOqAq33eZvaQKIPOAuf0BsAaac_gxX_Z994CBo8RA=.p12",
-          "storePassword": "0000001BA37E2A0DC1B0569601BB8F4229695A437379547A7A9C368115BB2C5CF5EC15ED5014BC1D4A6ED4"
+          "storeFile": "sign/你的密钥库文件名.p12",
+          "storePassword": "你的storePassword"
         }
       }
     ],
