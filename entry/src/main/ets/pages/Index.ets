@@ -1,7 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { promptAction, router } from '@kit.ArkUI';
 import { preferences } from '@kit.ArkData';
-import { MedicineRepository, TodayMedItem } from '../data/MedicineRepository';
+import { MedicineRepository } from '../data/MedicineRepository';
 import { FormPushUtil } from '../common/FormPushUtil';
 import { HomePanel } from '../view/HomePanel';
 import { InventoryPanel } from '../view/InventoryPanel';
@@ -48,22 +48,8 @@ struct Index {
   }
 
   private async pushCardData(): Promise<void> {
-    try {
-      const todayMeds: TodayMedItem[] = await MedicineRepository.getTodayMedications(this.context);
-      if (todayMeds.length > 0) {
-        const medNames: string[] = [];
-        for (let i = 0; i < todayMeds.length; i += 1) {
-          const timeStr: string = todayMeds[i].time.length > 0 ? `(${todayMeds[i].time})` : '';
-          medNames.push(todayMeds[i].name + timeStr);
-        }
-        await FormPushUtil.pushMedication(this.context, JSON.stringify(medNames), '',
-          `今日还有 ${todayMeds.length} 项待服`);
-      } else {
-        await FormPushUtil.pushMedication(this.context, '[]', '', '今日用药已完成');
-      }
-    } catch {
-      // 卡片推送失败不影响主界面。
-    }
+    // 数据查询与组装统一由 FormPushUtil 负责，这里只触发。
+    await FormPushUtil.pushToday(this.context);
   }
 
   private async openGuideIfNeeded(): Promise<void> {

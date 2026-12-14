@@ -3,6 +3,34 @@
     {
       "name": "start_window_background",
       "value": "#F9F5F0"
+    },
+    {
+      "name": "card_overlay",
+      "value": "#CC1C2A24"
+    },
+    {
+      "name": "card_text_primary",
+      "value": "#7FDDB0"
+    },
+    {
+      "name": "card_text_secondary",
+      "value": "#C6D5CC"
+    },
+    {
+      "name": "card_text_done",
+      "value": "#8FBBA0"
+    },
+    {
+      "name": "card_check_bg",
+      "value": "#2C4035"
+    },
+    {
+      "name": "card_check_dot",
+      "value": "#7FDDB0"
+    },
+    {
+      "name": "card_check_text",
+      "value": "#1C2A24"
     }
   ]
 }

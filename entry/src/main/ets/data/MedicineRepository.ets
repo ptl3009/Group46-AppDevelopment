@@ -101,10 +101,15 @@ export interface MedicineStats {
   pendingReview: number;
 }
 
-// 桌面卡片展示项：合并同一药品的多个待服时段
+// 桌面卡片展示项：合并同一药品的多个时段
 export interface TodayMedItem {
   name: string;
   time: string;
+  // 打卡所需的原始键值。同一药品可能合并多个时段，用逗号分隔同步传递。
+  medicineId: number;
+  slots: string;
+  // 该药品当日所有时段是否都已打卡。卡片据此显示实心勾/空心圈。
+  done: boolean;
 }
 
 export class MedicineQuery {
@@ -174,32 +179,38 @@ export class MedicineRepository {
   private static store: relationalStore.RdbStore | null = null;
   private static opening: Promise<relationalStore.RdbStore> | null = null;
 
-  static async initialize(context: common.UIAbilityContext): Promise<void> {
+  static async initialize(context: common.Context): Promise<void> {
     await MedicineRepository.getStore(context);
   }
 
-  // 桌面卡片数据源：今日未打卡的用药计划，按药品合并时段。
+  // 桌面卡片数据源：今日全部用药计划（含已打卡），按药品合并时段。
+  // 返回全部而非仅待服，卡片页数才不会因打卡而变化；done 表示该药所有时段均已打卡。
   // 复用 dayPlan，因此时段生效日与过期过滤规则与首页一致。
-  static async getTodayMedications(context: common.UIAbilityContext): Promise<TodayMedItem[]> {
+  static async getTodayMedications(context: common.Context): Promise<TodayMedItem[]> {
     try {
       const today: string = AppDate.currentDay();
       const plans: DosePlan[] = await MedicineRepository.dayPlan(context, today);
-      const pendingPlans: DosePlan[] = [];
-      for (let i = 0; i < plans.length; i += 1) {
-        if (!plans[i].taken) {
-          pendingPlans.push(plans[i]);
-        }
-      }
       const uniqueMeds: TodayMedItem[] = [];
-      const seenNames: string[] = [];
-      for (let i = 0; i < pendingPlans.length; i += 1) {
-        const plan: DosePlan = pendingPlans[i];
-        const nameIndex: number = seenNames.indexOf(plan.name);
-        if (nameIndex < 0) {
-          seenNames.push(plan.name);
-          uniqueMeds.push({ name: plan.name, time: plan.slot });
+      for (let i = 0; i < plans.length; i += 1) {
+        const plan: DosePlan = plans[i];
+        let found: number = -1;
+        for (let j = 0; j < uniqueMeds.length; j += 1) {
+          if (uniqueMeds[j].medicineId === plan.medicineId) {
+            found = j;
+            break;
+          }
+        }
+        if (found < 0) {
+          uniqueMeds.push({
+            name: plan.name, time: plan.slot,
+            medicineId: plan.medicineId, slots: plan.slot,
+            done: plan.taken
+          });
         } else {
-          uniqueMeds[nameIndex].time = uniqueMeds[nameIndex].time + ', ' + plan.slot;
+          uniqueMeds[found].time = uniqueMeds[found].time + ', ' + plan.slot;
+          uniqueMeds[found].slots = uniqueMeds[found].slots + ',' + plan.slot;
+          // 只有所有时段都打卡，药品才算完成
+          uniqueMeds[found].done = uniqueMeds[found].done && plan.taken;
         }
       }
       return uniqueMeds;
@@ -208,7 +219,7 @@ export class MedicineRepository {
     }
   }
 
-  private static async getStore(context: common.UIAbilityContext): Promise<relationalStore.RdbStore> {
+  private static async getStore(context: common.Context): Promise<relationalStore.RdbStore> {
     if (MedicineRepository.store) {
       return MedicineRepository.store;
     }
@@ -320,7 +331,7 @@ export class MedicineRepository {
     return predicates;
   }
 
-  static async list(context: common.UIAbilityContext, query: MedicineQuery = new MedicineQuery()): Promise<Medicine[]> {
+  static async list(context: common.Context, query: MedicineQuery = new MedicineQuery()): Promise<Medicine[]> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     const result = await store.query(MedicineRepository.buildPredicates(query, true), COLUMNS);
     const items: Medicine[] = [];
@@ -334,7 +345,7 @@ export class MedicineRepository {
     return items;
   }
 
-  static async get(context: common.UIAbilityContext, id: number): Promise<Medicine | null> {
+  static async get(context: common.Context, id: number): Promise<Medicine | null> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     const result = await store.query(new relationalStore.RdbPredicates(MEDICINE_TABLE).equalTo('id', id), COLUMNS);
     let item: Medicine | null = null;
@@ -348,7 +359,7 @@ export class MedicineRepository {
     return item;
   }
 
-  static async save(context: common.UIAbilityContext, item: Medicine): Promise<number> {
+  static async save(context: common.Context, item: Medicine): Promise<number> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     const values: relationalStore.ValuesBucket = {
       name: item.name.trim(),
@@ -398,13 +409,13 @@ export class MedicineRepository {
     return rowId;
   }
 
-  static async setReviewStatus(context: common.UIAbilityContext, id: number, status: string): Promise<void> {
+  static async setReviewStatus(context: common.Context, id: number, status: string): Promise<void> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     const values: relationalStore.ValuesBucket = { review_status: status };
     await store.update(values, new relationalStore.RdbPredicates(MEDICINE_TABLE).equalTo('id', id));
   }
 
-  static async checkByIds(context: common.UIAbilityContext, ids: number[]): Promise<number> {
+  static async checkByIds(context: common.Context, ids: number[]): Promise<number> {
     let updated: number = 0;
     for (let i = 0; i < ids.length; i += 1) {
       await MedicineRepository.setReviewStatus(context, ids[i], ReviewFilter.CHECKED);
@@ -413,14 +424,14 @@ export class MedicineRepository {
     return updated;
   }
 
-  static async remove(context: common.UIAbilityContext, id: number): Promise<void> {
+  static async remove(context: common.Context, id: number): Promise<void> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     const values: relationalStore.ValuesBucket = { archived: 1, archived_day: AppDate.currentDay() };
     await store.update(values, new relationalStore.RdbPredicates(MEDICINE_TABLE).equalTo('id', id));
     // 保留药品行与打卡历史：列表与统计默认过滤 archived，历史月份报告按归档日期还原当时在册状态。
   }
 
-  static async countByName(context: common.UIAbilityContext, name: string, excludeId: number): Promise<number> {
+  static async countByName(context: common.Context, name: string, excludeId: number): Promise<number> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     const predicates = new relationalStore.RdbPredicates(MEDICINE_TABLE)
       .equalTo('name', name.trim()).equalTo('archived', 0);
@@ -439,7 +450,7 @@ export class MedicineRepository {
     return count;
   }
 
-  static async stats(context: common.UIAbilityContext): Promise<MedicineStats> {
+  static async stats(context: common.Context): Promise<MedicineStats> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     const result = await store.query(new relationalStore.RdbPredicates(MEDICINE_TABLE).equalTo('archived', 0),
       ['expiry_month', 'review_status']);
@@ -464,7 +475,7 @@ export class MedicineRepository {
     return stats;
   }
 
-  static async categories(context: common.UIAbilityContext): Promise<string[]> {
+  static async categories(context: common.Context): Promise<string[]> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     const result = await store.querySql(
       `SELECT DISTINCT category FROM ${MEDICINE_TABLE} WHERE archived = 0 ORDER BY category`);
@@ -479,7 +490,7 @@ export class MedicineRepository {
     return list;
   }
 
-  static async listMembers(context: common.UIAbilityContext): Promise<Member[]> {
+  static async listMembers(context: common.Context): Promise<Member[]> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     const result = await store.query(new relationalStore.RdbPredicates(MEMBER_TABLE).orderByAsc('id'),
       ['id', 'name', 'note', 'avatar']);
@@ -503,7 +514,7 @@ export class MedicineRepository {
     return members;
   }
 
-  static async memberStats(context: common.UIAbilityContext): Promise<MemberStat[]> {
+  static async memberStats(context: common.Context): Promise<MemberStat[]> {
     const members: Member[] = await MedicineRepository.listMembers(context);
     const all: Medicine[] = await MedicineRepository.list(context, new MedicineQuery());
     const current: string = AppDate.currentMonth();
@@ -550,7 +561,7 @@ export class MedicineRepository {
     return stats;
   }
 
-  static async addMember(context: common.UIAbilityContext, name: string, note: string, avatar: string): Promise<boolean> {
+  static async addMember(context: common.Context, name: string, note: string, avatar: string): Promise<boolean> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     const trimmed: string = name.trim();
     if (trimmed.length === 0) {
@@ -567,7 +578,7 @@ export class MedicineRepository {
     return true;
   }
 
-  static async renameMember(context: common.UIAbilityContext, id: number, name: string): Promise<boolean> {
+  static async renameMember(context: common.Context, id: number, name: string): Promise<boolean> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     const members: Member[] = await MedicineRepository.listMembers(context);
     let oldName: string = '';
@@ -587,7 +598,7 @@ export class MedicineRepository {
     return true;
   }
 
-  static async removeMember(context: common.UIAbilityContext, id: number): Promise<void> {
+  static async removeMember(context: common.Context, id: number): Promise<void> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     await store.delete(new relationalStore.RdbPredicates(MEMBER_TABLE).equalTo('id', id));
   }
@@ -613,7 +624,7 @@ export class MedicineRepository {
     return keys;
   }
 
-  static async dayPlan(context: common.UIAbilityContext, day: string): Promise<DosePlan[]> {
+  static async dayPlan(context: common.Context, day: string): Promise<DosePlan[]> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     const items: Medicine[] = await MedicineRepository.list(context, new MedicineQuery());
     const taken = await MedicineRepository.takenSet(store, day);
@@ -640,7 +651,7 @@ export class MedicineRepository {
     return plans;
   }
 
-  static async setDoseTaken(context: common.UIAbilityContext, medicineId: number, day: string,
+  static async setDoseTaken(context: common.Context, medicineId: number, day: string,
     slot: string, taken: boolean): Promise<void> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     const values: relationalStore.ValuesBucket = {
@@ -716,7 +727,7 @@ export class MedicineRepository {
 
   // 库存观察：只陈述台账算得出的事实，供用户核对实物，不构成补药或停药建议。
   // low 为按当前用量预计约 3 天内用完；slowUse 为按当前用量预计到期前用不完，或同类囤货偏多。
-  static async stockWatch(context: common.UIAbilityContext): Promise<StockWatch> {
+  static async stockWatch(context: common.Context): Promise<StockWatch> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     const items: Medicine[] = await MedicineRepository.list(context, new MedicineQuery());
     const start: string = AppDate.dayOffset(-13);
@@ -791,7 +802,7 @@ export class MedicineRepository {
     return watch;
   }
 
-  static async clearMedicineLogs(context: common.UIAbilityContext, medicineId: number): Promise<void> {
+  static async clearMedicineLogs(context: common.Context, medicineId: number): Promise<void> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     await store.delete(new relationalStore.RdbPredicates(DOSE_TABLE).equalTo('medicine_id', medicineId));
   }
@@ -861,7 +872,7 @@ export class MedicineRepository {
     }
   }
 
-  static async generateReminders(context: common.UIAbilityContext): Promise<number> {
+  static async generateReminders(context: common.Context): Promise<number> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     const items: Medicine[] = await MedicineRepository.list(context, new MedicineQuery());
     const current: string = AppDate.currentMonth();
@@ -952,7 +963,7 @@ export class MedicineRepository {
 
   private static readonly MESSAGE_COLUMNS: string[] = ['id', 'kind', 'title', 'body', 'created_at', 'is_read'];
 
-  static async listMessages(context: common.UIAbilityContext, kind: string = MessageKind.ALL): Promise<AppMessage[]> {
+  static async listMessages(context: common.Context, kind: string = MessageKind.ALL): Promise<AppMessage[]> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     const predicates = new relationalStore.RdbPredicates(MESSAGE_TABLE);
     if (kind !== MessageKind.ALL) {
@@ -971,7 +982,7 @@ export class MedicineRepository {
     return list;
   }
 
-  static async unreadCount(context: common.UIAbilityContext): Promise<number> {
+  static async unreadCount(context: common.Context): Promise<number> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     const result = await store.query(new relationalStore.RdbPredicates(MESSAGE_TABLE).equalTo('is_read', 0), ['id']);
     let count: number = 0;
@@ -985,29 +996,29 @@ export class MedicineRepository {
     return count;
   }
 
-  static async markMessageRead(context: common.UIAbilityContext, id: number): Promise<void> {
+  static async markMessageRead(context: common.Context, id: number): Promise<void> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     const values: relationalStore.ValuesBucket = { is_read: 1 };
     await store.update(values, new relationalStore.RdbPredicates(MESSAGE_TABLE).equalTo('id', id));
   }
 
-  static async markAllRead(context: common.UIAbilityContext): Promise<number> {
+  static async markAllRead(context: common.Context): Promise<number> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     const values: relationalStore.ValuesBucket = { is_read: 1 };
     return await store.update(values, new relationalStore.RdbPredicates(MESSAGE_TABLE).equalTo('is_read', 0));
   }
 
-  static async removeMessage(context: common.UIAbilityContext, id: number): Promise<void> {
+  static async removeMessage(context: common.Context, id: number): Promise<void> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     await store.delete(new relationalStore.RdbPredicates(MESSAGE_TABLE).equalTo('id', id));
   }
 
-  static async clearMessages(context: common.UIAbilityContext): Promise<number> {
+  static async clearMessages(context: common.Context): Promise<number> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     return await store.delete(new relationalStore.RdbPredicates(MESSAGE_TABLE));
   }
 
-  static async homeSummary(context: common.UIAbilityContext): Promise<HomeSummary> {
+  static async homeSummary(context: common.Context): Promise<HomeSummary> {
     const stats: MedicineStats = await MedicineRepository.stats(context);
     const today: string = AppDate.currentDay();
     const plan: DosePlan[] = await MedicineRepository.dayPlan(context, today);
@@ -1054,7 +1065,7 @@ export class MedicineRepository {
     return pairs.slice(0, 5);
   }
 
-  static async monthReport(context: common.UIAbilityContext, month: string): Promise<MonthReport> {
+  static async monthReport(context: common.Context, month: string): Promise<MonthReport> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     let registered: number = 0;
     let expiring: number = 0;
@@ -1167,7 +1178,7 @@ export class MedicineRepository {
   }
 
   // 返回不晚于当前月、且存在登记或打卡数据的月份（升序），供报告页逐月回看。
-  static async availableMonths(context: common.UIAbilityContext): Promise<string[]> {
+  static async availableMonths(context: common.Context): Promise<string[]> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     const current: string = AppDate.currentMonth();
     const months: string[] = [];

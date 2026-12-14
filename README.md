@@ -119,8 +119,14 @@ entry/src/main/ets/
 环境要求：DevEco Studio + HarmonyOS SDK（`targetSdkVersion` 26.0.0，`compatibleSdkVersion` 6.1.1(24)，`runtimeOS: HarmonyOS`，设备类型 `phone`）。
 
 1. 用 DevEco Studio 打开本目录，等待 `ohpm` 依赖同步完成。
-2. 配置调试签名：`File > Project Structure > Signing Configs` 登录华为账号后使用自动签名，生成 `default` 签名配置。**签名材料（证书、profile、p12 及口令）属于本机私有文件，保存在用户目录下的 `.ohos/config` 中，不要提交到仓库。**
-3. 连接真机或启动模拟器后直接 Run。命令行 `hvigorw assembleHap` 需先将 `DEVECO_SDK_HOME` 指向 IDE 自带 sdk 目录；若 hvigor 守护进程连接超时可加 `--no-daemon`，并确保 `java` 在 PATH 中（可用 IDE 自带的 `jbr/bin`），否则 HAP 打包阶段会报 `spawn java ENOENT`。
+2. 配置调试签名：`File > Project Structure > Signing Configs` 登录华为账号后使用自动签名，生成 `default` 签名配置。DevEco 会把材料生成在用户目录 `~/.ohos/config/` 下（含 `.cer` / `.p7b` / `.p12` 和 `material/` 子目录）。
+3. 把上一步生成的 `.cer` / `.p7b` / `.p12` 连同 `material/` 目录一起复制到本项目的 `sign/` 目录下。
+4. 编辑 `build-profile.json5` 的 `signingConfigs[0].material`，把 `certpath` / `profile` / `storeFile` 改成 `sign/` 下对应的**相对路径**，并填入 DevEco 生成的 `keyPassword` / `storePassword`。可参考 `build-profile.template.json5`。
+   - 相对路径以项目根目录（即 `build-profile.json5` 所在目录）为基准，例如 `"certpath": "sign/xxx.cer"`。
+   - **不要写绝对路径**（如 `C:\Users\xxx\.ohos\config\...`），否则换机器或换协作者就会报 `Invalid storeFile`。
+5. 连接真机或启动模拟器后直接 Run。命令行 `hvigorw assembleHap` 需先将 `DEVECO_SDK_HOME` 指向 IDE 自带 sdk 目录；若 hvigor 守护进程连接超时可加 `--no-daemon`，并确保 `java` 在 PATH 中（可用 IDE 自带的 `jbr/bin`），否则 HAP 打包阶段会报 `spawn java ENOENT`。
+
+> ⚠️ **签名材料禁止提交**：`sign/` 目录已在 `.gitignore` 中忽略，`.cer` / `.p7b` / `.p12` 也全局忽略。这些材料与本机华为账号绑定，提交会导致他人签名冲突且存在安全风险。仓库中的 `build-profile.json5` 若含本机绝对路径或口令，属误提交，应改回相对路径模板。
 
 已声明权限：`ohos.permission.READ_CALENDAR` 与 `ohos.permission.WRITE_CALENDAR`（均为 `when: inuse`，用于向应用专属日历账户写入用药提醒，`module.json5` 中附用途说明；首次保存药品时动态申请）。
 

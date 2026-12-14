@@ -3,6 +3,7 @@ import { common } from '@kit.AbilityKit';
 import { DosePlan, HomeSummary, Medicine, MedicineQuery, MedicineRepository } from '../data/MedicineRepository';
 import { ReminderService } from '../data/ReminderService';
 import { AppDate, DoseSlots, ExpiryFilter, GuideRouteParams, MedicineRouteParams, ReviewFilter } from '../common/AppUtils';
+import { FormPushUtil } from '../common/FormPushUtil';
 
 @Component
 export struct HomePanel {
@@ -68,6 +69,7 @@ export struct HomePanel {
   private toggle(plan: DosePlan): void {
     MedicineRepository.setDoseTaken(this.context, plan.medicineId, this.day, plan.slot, !plan.taken)
       .then(() => this.load())
+      .then(() => FormPushUtil.pushToday(this.context))
       .catch(() => promptAction.showToast({ message: '打卡失败，请重试' }));
   }
 
@@ -82,6 +84,7 @@ export struct HomePanel {
           MedicineRepository.setReviewStatus(this.context, targetId, ReviewFilter.CHECKED)
             .then(() => MedicineRepository.remove(this.context, targetId))
             .then(() => ReminderService.rebuildAll(this.context))
+            .then(() => FormPushUtil.pushToday(this.context))
             .then(() => {
               this.load();
               promptAction.showToast({ message: `已删除「${item.name}」` });

@@ -5,13 +5,13 @@
         "name": "default",
         "type": "HarmonyOS",
         "material": {
-          "certpath": "C:\\Users\\user\\.ohos\\config\\default_APP_1_xacxAfXwUC4hPN9kbP6a7qHWl4W6W2FIvHdch_FleQY=.cer",
+          "certpath": "sign/default_Group46-AppDevelopment_GWVOqAq33eZvaQKIPOAuf0BsAaac_gxX_Z994CBo8RA=.cer",
           "keyAlias": "debugKey",
-          "keyPassword": "0000001B6A82594091FE7EE0580BEF31C274E89A9D2A0ABCE5CC2DD3298058462C80A38C8A2B07806770F2",
-          "profile": "C:\\Users\\user\\.ohos\\config\\default_APP_1_xacxAfXwUC4hPN9kbP6a7qHWl4W6W2FIvHdch_FleQY=.p7b",
+          "keyPassword": "0000001BEFD587FD500B42A5AE48CFE9C0B9444574A727EC04F12179977F9DD9D2A08F7C6670229B0E3B5C",
+          "profile": "sign/default_Group46-AppDevelopment_GWVOqAq33eZvaQKIPOAuf0BsAaac_gxX_Z994CBo8RA=.p7b",
           "signAlg": "SHA256withECDSA",
-          "storeFile": "C:\\Users\\user\\.ohos\\config\\default_APP_1_xacxAfXwUC4hPN9kbP6a7qHWl4W6W2FIvHdch_FleQY=.p12",
-          "storePassword": "0000001B3C284B1ED0972C0C584355B2E73CEFA9769292D1B420F3BEE8C3289735D7AAF0EC3C071304309E"
+          "storeFile": "sign/default_Group46-AppDevelopment_GWVOqAq33eZvaQKIPOAuf0BsAaac_gxX_Z994CBo8RA=.p12",
+          "storePassword": "0000001BA37E2A0DC1B0569601BB8F4229695A437379547A7A9C368115BB2C5CF5EC15ED5014BC1D4A6ED4"
         }
       }
     ],
