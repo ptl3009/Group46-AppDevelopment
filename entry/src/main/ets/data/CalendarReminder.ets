@@ -145,7 +145,7 @@ export class CalendarReminder {
         } catch (err) {
           result.failed += 1;
           const e: BusinessError = err as BusinessError;
-          result.errorText = `日历事件写入失败（错误码 ${e.code}）`;
+          result.errorText = '部分提醒未能写入系统日历，请检查日历权限后重试';
         }
       }
     }

@@ -231,14 +231,24 @@ export class MedicineRepository {
     }
   }
 
+  // 用药计划统一排序入口：按服药时段从早到晚。
+  // 首页「今日用药」与桌面卡片必须共用此规则，否则同一份 dayPlan 在两处顺序不一致
+  // （dayPlan 原始顺序是按药品分组、同一药品的多个时段挨在一起）。
+  // 相等时刻（如都设 08:30）用稳定排序保留药品登记顺序，两边表现完全一致。
+  static sortPlansByTime(plans: DosePlan[]): DosePlan[] {
+    return plans.slice().sort((a: DosePlan, b: DosePlan) =>
+      DoseSlots.minuteTotal(a.slot) - DoseSlots.minuteTotal(b.slot));
+  }
+
   // 桌面卡片数据源：今日全部用药计划（含已打卡），每个时段独立一条。
   // 例如同一药品设置早餐后/午餐后/晚餐后，卡片会显示三行，各自独立打卡/撤销。
   // 返回全部而非仅待服，卡片页数才不会因打卡而变化；done 表示该时段是否已打卡。
-  // 复用 dayPlan，因此时段生效日与过期过滤规则与首页一致。
+  // 复用 dayPlan 并按 sortPlansByTime 排序，因此时段生效日、过期过滤与展示顺序均与首页一致。
   static async getTodayMedications(context: common.Context): Promise<TodayMedItem[]> {
     try {
       const today: string = AppDate.currentDay();
-      const plans: DosePlan[] = await MedicineRepository.dayPlan(context, today);
+      const raw: DosePlan[] = await MedicineRepository.dayPlan(context, today);
+      const plans: DosePlan[] = MedicineRepository.sortPlansByTime(raw);
       const items: TodayMedItem[] = [];
       for (let i = 0; i < plans.length; i += 1) {
         const plan: DosePlan = plans[i];

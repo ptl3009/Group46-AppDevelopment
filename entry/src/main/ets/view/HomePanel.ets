@@ -40,8 +40,8 @@ export struct HomePanel {
   }
 
   private sortedPlans(): DosePlan[] {
-    return this.plans.slice().sort((a: DosePlan, b: DosePlan) =>
-      DoseSlots.minuteTotal(a.slot) - DoseSlots.minuteTotal(b.slot));
+    // 与桌面卡片共用同一排序入口，保证首页与卡片顺序始终一致。
+    return MedicineRepository.sortPlansByTime(this.plans);
   }
 
   private openMessages(): void {

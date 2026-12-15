@@ -57,6 +57,16 @@ const STEPS: GuideStep[] = [
     points: ['第一次保存会弹窗请求日历权限，点允许就能收到提醒', '到点没打卡，消息中心会提醒你',
       '打卡只记吃没吃，不管该吃多少'],
     deep: '#943D55', accent: '#C05B72', soft: '#FAEAEE'
+  },
+  {
+    img: $r('app.media.guide_step6'),
+    title: '把今日用药摆上桌面',
+    kicker: '第六步',
+    body: '在桌面长按「家庭药箱」图标，选「服务卡片」→ 添加到桌面。不用打开应用，抬头就能看到今天还剩哪几剂没吃。',
+    points: ['卡片按时段从早到晚排列，和首页「今日用药」顺序一致',
+      '在卡片上点一下就能打卡或撤销，和首页记录实时同步',
+      '有 2×2 / 2×4 两种尺寸，左右滑动翻看全部时段'],
+    deep: '#0F6E70', accent: '#1C908C', soft: '#E6F4F3'
   }
 ];
 
@@ -134,7 +144,7 @@ struct Guide {
 
       Column({ space: 3 }) {
         Text('家庭药箱').fontSize(17).fontWeight(FontWeight.Bold).fontColor('#16251F')
-        Text(this.returning ? '使用引导 · 随时重看' : '开始使用前 · 5 步上手').fontSize(12).fontColor('#7C8C83')
+        Text(this.returning ? '使用引导 · 随时重看' : `开始使用前 · ${STEPS.length} 步上手`).fontSize(12).fontColor('#7C8C83')
       }.alignItems(HorizontalAlign.Start).layoutWeight(1)
 
       if (!this.returning) {
@@ -201,7 +211,7 @@ struct Guide {
 
       Column({ space: 8 }) {
         Text('欢迎使用家庭药箱').fontSize(22).fontWeight(FontWeight.Bold).fontColor('#16251F').width('100%')
-        Text('把家里的药集中登记，谁在吃、什么时候到期、核对过没有，都记在本机上。接下来 5 步，一分钟看完就能上手。')
+        Text(`把家里的药集中登记，谁在吃、什么时候到期、核对过没有，都记在本机上。接下来 ${STEPS.length} 步，一分钟看完就能上手。`)
           .fontSize(14).fontColor('#5C6B62').lineHeight(24).width('100%')
       }.alignItems(HorizontalAlign.Start).width('100%')
        .padding({ left: 20, right: 20, bottom: 20 })
@@ -273,7 +283,7 @@ struct Guide {
 
           Column({ space: 8 }) {
             Text('就这么简单，开始用吧').fontSize(22).fontWeight(FontWeight.Bold).fontColor('#16251F').width('100%')
-            Text('登记、归属、效期、盘点、打卡，五件事各就各位。药箱整理好了，随时可以回来翻「使用引导」。')
+            Text('登记、归属、效期、盘点、打卡、桌面卡片，六件事各就各位。药箱整理好了，随时可以回来翻「使用引导」。')
               .fontSize(14).fontColor('#5C6B62').lineHeight(24).width('100%')
           }.alignItems(HorizontalAlign.Start).width('100%')
            .padding({ left: 20, right: 20, bottom: 20 })
