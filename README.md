@@ -56,9 +56,12 @@
 * `Guide` 使用引导：首次启动自动打开（由 `preferences` 中 `guide_seen` 控制），也可从首页重复查看。
 
 **桌面卡片（Form）**
-* 支持 2×2 / 2×4 规格，显示"今日还有 x 项待服"及待服药品（含时段），点击卡片可跳回应用。
-* 进入首页或页面重新显示时，用当日未打卡计划刷新卡片数据；系统定时刷新由卡片扩展回放最近一次用药快照。
-* formId 在 `form_prefs` 中登记与清理，卡片失效（错误码 16501001）时自动移除记录。
+* 动态卡片（`isDynamic: true`），支持 2×2 / 2×4 规格。顶部显示"已服 x/n · 待服 m"或"下一剂 HH:MM · 药名"，下方按**服药时间从早到晚**列出今日各时段的用药，同一时段内按药名排序。
+* 一个药品的多个时段拆成独立行，每行单独打卡/撤销：空心圈＝待服，实心勾＋删除线＝已服；点行即可切换状态，卡片与首页数据实时同步。条目较多时用 `Swiper` 左右翻页（2×2 每页 2 条、2×4 每页 4 条）。
+* 卡片随深浅色模式切换配色，并使用内置药箱插画作背景。
+* 点击卡片空白处跳回应用；点击药品行是打卡操作，不会跳转。
+* 卡片数据由 `FormPushUtil.buildCardData` 实时查库组装，应用内打卡/编辑/删除、系统定时刷新（`updateDuration` 2 分钟）都会推送最新数据，不再回放旧快照。
+* formId 登记在数据库的 `card_form` 表中（跨进程共享，避免卡片扩展进程与主进程缓存不一致），卡片失效（错误码 16501001）时自动移除记录。
 
 ## 🏗️ 技术栈与架构
 
@@ -71,7 +74,7 @@
 entry/src/main/ets/
 ├── entryability/EntryAbility.ets          # 应用入口（加载 pages/Splash）
 ├── entrybackupability/                    # 备份扩展
-├── EntryFormAbility/                      # 桌面卡片扩展（formId 登记与快照回放）
+├── EntryFormAbility/                      # 桌面卡片扩展（formId 登记、实时查库推送、卡片内打卡）
 ├── widget/pages/MedicineCard.ets          # 桌面卡片 UI
 ├── pages/
 │   ├── Splash.ets                         # 开屏页
@@ -100,7 +103,7 @@ entry/src/main/ets/
 * 打卡会同步扣减"当前盒"剩余片数，当前盒用尽自动开下一盒；取消打卡对称回退。
 * 列表 `ForEach` 键值包含名称、剩余量、图片等可变字段，确保编辑后卡片及时重绘。
 * 应用不做数据库版本迁移脚本，靠 `ensureColumn` 逐列 `ALTER TABLE` 兼容旧库（新增列如 `member.avatar` 亦如此）。
-* 桌面卡片数据来自 `getTodayMedications`（复用 `dayPlan` 的时段生效日与过期过滤），通过 `FormPushUtil` 全量推送到已登记的 formId；卡片点击跳转的目标包名随应用 `bundleName` 配置。
+* 桌面卡片数据来自 `getTodayMedications`（复用 `dayPlan` 的时段生效日与过期过滤），每个时段一条、按 `DoseSlots.minuteTotal` 排序，通过 `FormPushUtil.buildCardData` 实时查库后推送到已登记的 formId；打卡/撤销写回 dose_log 后立即回刷卡片。formId 存 `card_form` 表实现跨进程共享；卡片点击跳转的目标包名随应用 `bundleName` 配置。
 * 首次启动为空药箱，不预置任何演示数据。
 
 ## 🗄️ 数据库
