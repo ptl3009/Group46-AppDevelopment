@@ -171,7 +171,7 @@ export struct MemberPanel {
           `_${stat.expired}_${stat.pending}`)
       }.width('100%').layoutWeight(1).scrollBar(BarState.Off)
 
-      Text('成员归属以登记时的名称快照保存，调整标签不影响历史记录。')
+      Text('药品归属按登记时的称呼保存，之后改名字不会影响已有记录。')
         .fontSize(11).fontColor('#93A098').width('100%').textAlign(TextAlign.Center)
     }.padding({ left: 18, right: 18, top: 18, bottom: 14 }).width('100%')
   }

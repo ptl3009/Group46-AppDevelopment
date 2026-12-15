@@ -217,7 +217,7 @@ struct MedicineDetail {
           }.padding(16).width('100%').backgroundColor('#FFFFFF').borderRadius(18)
         }
 
-        Text('数据保存在本机应用私有数据库 · 删除记录后立即从本机移除').fontSize(11).fontColor('#93A098')
+        Text('数据仅保存在本机 · 删除记录后立即从本机移除').fontSize(11).fontColor('#93A098')
           .width('100%').textAlign(TextAlign.Center)
       }.padding({ left: 20, right: 20, top: 22, bottom: 26 }).width('100%')
     }.scrollBar(BarState.Off).backgroundColor('#F1F5F1').height('100%').width('100%')

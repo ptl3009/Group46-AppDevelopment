@@ -322,7 +322,7 @@ struct EditMedicine {
               }, (member: Member) => `${member.id}`)
             }
           }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).width('100%')
-          Text('保存时记录成员名称快照，之后调整成员标签不会改写历史归属。')
+          Text('保存时会记下当前的成员称呼，之后再修改成员标签也不会改变这条记录。')
             .fontSize(11).fontColor('#93A098').width('100%')
         }.padding(16).width('100%').backgroundColor('#FFFFFF').borderRadius(18)
 

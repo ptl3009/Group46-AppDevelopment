@@ -2,11 +2,11 @@
   "string": [
     {
       "name": "module_desc",
-      "value": "module description"
+      "value": "家庭药箱应用模块"
     },
     {
       "name": "EntryAbility_desc",
-      "value": "description"
+      "value": "家庭药箱"
     },
     {
       "name": "EntryAbility_label",
@@ -18,7 +18,7 @@
     },
     {
       "name": "calendar_reason",
-      "value": "把服药时段写入应用专属日历账户，由系统日历到点弹出用药提醒"
+      "value": "把服药时段写入系统日历，到点为你弹出用药提醒"
     },
     {
       "name": "EntryFormAbility_label",

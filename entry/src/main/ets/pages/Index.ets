@@ -39,7 +39,7 @@ struct Index {
       await MedicineRepository.initialize(this.context);
       await MedicineRepository.generateReminders(this.context);
     } catch {
-      promptAction.showToast({ message: '本地数据库初始化失败' });
+      promptAction.showToast({ message: '数据加载失败，请稍后重试' });
     }
     this.refreshTick += 1;
     this.edgeReadyAt = new Date().getTime() + 700;

@@ -487,7 +487,7 @@ export struct ReportPanel {
           Column({ space: 6 }) {
             Text('报告只呈现登记与打卡事实，不构成用药、剂量或健康评价。')
               .fontSize(11).fontColor('#93A098').width('100%').textAlign(TextAlign.Center)
-            Text('数据保存在本机应用私有数据库')
+            Text('数据仅保存在本机')
               .fontSize(11).fontColor('#93A098').width('100%').textAlign(TextAlign.Center)
           }.width('100%').padding({ bottom: 6 })
         }

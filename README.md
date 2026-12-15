@@ -53,7 +53,7 @@
 * `EditMedicine` 登记/编辑药品：名称、分类、效期月份（`YYYY-MM`）、数量、成员、时段（预设 + 滚轮自定义时间）、规格（每盒片数、每次用量、当前剩余）、备注、照片；保存后同步系统日历提醒并提示同步结果。
 * `MedicineDetail` 药品详情：分类图标占位、盘点状态切换、登记信息、服用时段、库存观察（按剩余量与时段估算可用天数）、编辑与删除；服用时段按时间排序并显示对应时刻。
 * `Messages` 消息中心：站内提醒（待打卡、漏打卡、到期、待核查、库存、月度小结），按类型筛选、标记已读、全部已读、删除与清空。
-* `Guide` 使用引导：首次启动自动打开（由 `preferences` 中 `guide_seen` 控制），也可从首页重复查看。
+* `Guide` 使用引导：首次启动自动打开（由 `preferences` 中 `guide_seen` 控制），也可从首页重复查看。共 6 步，涵盖登记、归属、效期、盘点、提醒与桌面卡片；步数与文案随 `STEPS` 数组自动联动。
 
 **桌面卡片（Form）**
 * 支持 2×2 / 2×4 规格，显示"今日还有 x 项待服"及待服药品（含时段），点击卡片可跳回应用。
@@ -119,14 +119,12 @@ entry/src/main/ets/
 环境要求：DevEco Studio + HarmonyOS SDK（`targetSdkVersion` 26.0.0，`compatibleSdkVersion` 6.1.1(24)，`runtimeOS: HarmonyOS`，设备类型 `phone`）。
 
 1. 用 DevEco Studio 打开本目录，等待 `ohpm` 依赖同步完成。
-2. 配置调试签名：`File > Project Structure > Signing Configs` 登录华为账号后使用自动签名，生成 `default` 签名配置。DevEco 会把材料生成在用户目录 `~/.ohos/config/` 下（含 `.cer` / `.p7b` / `.p12` 和 `material/` 子目录）。
-3. 把上一步生成的 `.cer` / `.p7b` / `.p12` 连同 `material/` 目录一起复制到本项目的 `sign/` 目录下。
-4. 编辑 `build-profile.json5` 的 `signingConfigs[0].material`，把 `certpath` / `profile` / `storeFile` 改成 `sign/` 下对应的**相对路径**，并填入 DevEco 生成的 `keyPassword` / `storePassword`。可参考 `build-profile.template.json5`。
-   - 相对路径以项目根目录（即 `build-profile.json5` 所在目录）为基准，例如 `"certpath": "sign/xxx.cer"`。
-   - **不要写绝对路径**（如 `C:\Users\xxx\.ohos\config\...`），否则换机器或换协作者就会报 `Invalid storeFile`。
+2. 配置调试签名：`File > Project Structure > Signing Configs` 登录华为账号后使用自动签名，生成 `default` 签名配置。DevEco 会把材料生成在用户目录 `~/.ohos/config/` 下（含 `.cer` / `.p7b` / `.p12`）。
+3. 在本项目 `sign/` 目录下新建 `local-signing.json`，内容格式参考 `build-profile.template.json5` 中的 `signingConfig`：`certpath` / `profile` / `storeFile` 可写本机绝对路径（指向 `~/.ohos/config/` 下对应文件），`keyPassword` / `storePassword` 填 DevEco 生成的值。`sign/` 已被 `.gitignore` 忽略。
+4. 根目录 `hvigorfile.ts` 会通过 hook 读取 `sign/local-signing.json` 并注入 `build-profile.json5` 的 `signingConfigs`。因此仓库中的 `build-profile.json5` 保留占位值即可，无需也不能提交本机口令；删除该本地文件后构建会在 `SignHap` 阶段报 `Invalid storeFile`，重新创建即可恢复。
 5. 连接真机或启动模拟器后直接 Run。命令行 `hvigorw assembleHap` 需先将 `DEVECO_SDK_HOME` 指向 IDE 自带 sdk 目录；若 hvigor 守护进程连接超时可加 `--no-daemon`，并确保 `java` 在 PATH 中（可用 IDE 自带的 `jbr/bin`），否则 HAP 打包阶段会报 `spawn java ENOENT`。
 
-> ⚠️ **签名材料禁止提交**：`sign/` 目录已在 `.gitignore` 中忽略，`.cer` / `.p7b` / `.p12` 也全局忽略。这些材料与本机华为账号绑定，提交会导致他人签名冲突且存在安全风险。仓库中的 `build-profile.json5` 若含本机绝对路径或口令，属误提交，应改回相对路径模板。
+> ⚠️ **签名材料禁止提交**：`sign/` 目录已在 `.gitignore` 中忽略，`.cer` / `.p7b` / `.p12` 也全局忽略。这些材料与本机华为账号绑定，提交会导致他人签名冲突且存在安全风险。
 
 已声明权限：`ohos.permission.READ_CALENDAR` 与 `ohos.permission.WRITE_CALENDAR`（均为 `when: inuse`，用于向应用专属日历账户写入用药提醒，`module.json5` 中附用途说明；首次保存药品时动态申请）。
 
