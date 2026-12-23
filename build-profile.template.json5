@@ -1,8 +1,8 @@
+// 签名配置模板。复制本文件为 build-profile.json5 后，按 README「构建与运行」配置本机签名。
+// certpath/profile/storeFile 使用相对路径，相对项目根目录（本文件所在目录）。
+// 签名材料（.cer/.p7b/.p12 及 material/ 目录）放在 sign/ 下，该目录已被 .gitignore 忽略，切勿提交。
+// 下方路径与口令仅为示例占位，必须替换为你自己在 DevEco Studio 自动签名生成的文件名与口令。
 {
-  "//": "签名配置模板。复制本文件为 build-profile.json5 后，按 README「构建与运行」配置本机签名。",
-  "//1": "certpath/profile/storeFile 使用相对路径，相对项目根目录（本文件所在目录）。",
-  "//2": "签名材料（.cer/.p7b/.p12 及 material/ 目录）放在 sign/ 下，该目录已被 .gitignore 忽略，切勿提交。",
-  "//3": "下方路径与口令仅为示例占位，必须替换为你自己在 DevEco Studio 自动签名生成的文件名与口令。",
   "app": {
     "signingConfigs": [
       {

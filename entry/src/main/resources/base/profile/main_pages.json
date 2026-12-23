@@ -5,6 +5,8 @@
     "pages/Index",
     "pages/EditMedicine",
     "pages/MedicineDetail",
-    "pages/Messages"
+    "pages/Messages",
+    "pages/AboutPage",
+    "pages/LegalPage"
   ]
 }
