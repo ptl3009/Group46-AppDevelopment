@@ -4,6 +4,8 @@
 
 一款运行在 HarmonyOS 手机端的家庭药品信息管理与效期盘点应用：把家里所有药登记进一个本地药箱，按成员、分类、效期检索，按月份做盘点核查，并记录日常用药打卡与月度回顾。
 
+应用包名：`com.familymedicine.app`（单机离线，无需登录）。
+
 **产品边界：本应用只做信息管理与效期盘点，不提供任何用药建议。**页面上的提醒文案仅陈述台账事实（如"本月到期""待核查"），是否补服、停用或处理实物需自行核对或咨询医生、药师。
 
 ## 👥 团队成员 (Members)
@@ -49,7 +51,9 @@
 * 每条药品记录"时段生效日"：修改时段会重置生效时间，早于生效日的日期不会被追溯判定为漏打卡，月度报告的应打卡天数也从生效日起算。
 
 **路由页（非 Tab）**
-* `Splash` 开屏页：从 5 张背景图中随机展示一张，约 1.5 秒后自动进入主框架，也可点击提前进入。
+* `Splash` 开屏页：首次启动先弹出隐私政策同意弹窗（未同意不进入主功能，同意状态保存在 `preferences` 的 `privacy_accepted`）；同意后从 5 张背景图中随机展示一张，约 1.5 秒后自动进入主框架，也可点击提前进入。
+* `AboutPage` 关于页：展示应用名称、版本号、开发者与联系方式，提供隐私政策、用户协议入口；从首页底部「关于与隐私政策 ›」进入。
+* `LegalPage` 政策页：按路由参数展示隐私政策或用户协议全文，内容与可托管的 HTML 保持一致。
 * `EditMedicine` 登记/编辑药品：名称、分类、效期月份（`YYYY-MM`）、数量、成员、时段（预设 + 滚轮自定义时间）、规格（每盒片数、每次用量、当前剩余）、备注、照片；保存后同步系统日历提醒并提示同步结果。
 * `MedicineDetail` 药品详情：分类图标占位、盘点状态切换、登记信息、服用时段、库存观察（按剩余量与时段估算可用天数）、编辑与删除；服用时段按时间排序并显示对应时刻。
 * `Messages` 消息中心：站内提醒（待打卡、漏打卡、到期、待核查、库存、月度小结），按类型筛选、标记已读、全部已读、删除与清空。
@@ -63,7 +67,7 @@
 ## 🏗️ 技术栈与架构
 
 * HarmonyOS / ArkTS + ArkUI 声明式 UI（`@Entry` / `@Component` / `@State` / `@Prop @Watch`）
-* 数据持久化：`@kit.ArkData` relationalStore 本地关系型数据库 + preferences（仅保存引导已读状态）
+* 数据持久化：`@kit.ArkData` relationalStore 本地关系型数据库 + preferences（引导已读状态、隐私同意状态、桌面卡片 formId 映射）
 * 系统级提醒：`@kit.CalendarKit` calendarManager，写入应用专属本地日历账户后由系统日历到点弹横幅（原先使用 reminderAgentManager，但手机端三方应用需向 AGC 申请开放能力且调试签名实测报 1700002，故按官方指引改用日历日程提醒）。首次保存药品时动态申请日历读写权限；拒绝后站内消息与打卡仍可用。
 * 路由：`@kit.ArkUI` router；开屏页以 `router.replaceUrl` 进入主框架，避免返回时再次看到开屏
 
@@ -74,10 +78,12 @@ entry/src/main/ets/
 ├── EntryFormAbility/                      # 桌面卡片扩展（formId 登记与快照回放）
 ├── widget/pages/MedicineCard.ets          # 桌面卡片 UI
 ├── pages/
-│   ├── Splash.ets                         # 开屏页
+│   ├── Splash.ets                         # 开屏页 + 首次启动隐私同意弹窗
 │   ├── Index.ets                          # Tabs 主框架
 │   ├── EditMedicine.ets  MedicineDetail.ets
-│   └── Messages.ets      Guide.ets
+│   ├── Messages.ets      Guide.ets
+│   ├── AboutPage.ets                      # 关于页（版本号与政策入口）
+│   └── LegalPage.ets                      # 隐私政策 / 用户协议正文页
 ├── view/                                  # 五个面板 + 复用组件
 │   ├── HomePanel.ets  InventoryPanel.ets  ReviewPanel.ets
 │   ├── MemberPanel.ets  ReportPanel.ets
@@ -86,8 +92,11 @@ entry/src/main/ets/
 │   ├── MedicineRepository.ets             # 静态数据访问层（唯一 DB 入口）
 │   ├── ReminderService.ets                # 提醒统一入口（转调 CalendarReminder）
 │   └── CalendarReminder.ets               # 应用专属日历账户的日程提醒全量重建
-└── common/AppUtils.ets                    # AppDate 效期计算、DoseSlots 时段、
-                                           # CategoryIcons / MemberIcons、筛选常量、路由参数
+├── common/
+│   ├── AppUtils.ets                       # AppDate 效期计算、DoseSlots 时段、
+│   │                                      # CategoryIcons / MemberIcons、筛选常量、路由参数
+│   ├── FormPushUtil.ets                   # 桌面卡片数据推送
+│   └── AppLegal.ets                       # 主体信息占位配置、政策正文、隐私同意状态
 ```
 
 设计要点：
@@ -119,16 +128,36 @@ entry/src/main/ets/
 环境要求：DevEco Studio + HarmonyOS SDK（`targetSdkVersion` 26.0.0，`compatibleSdkVersion` 6.1.1(24)，`runtimeOS: HarmonyOS`，设备类型 `phone`）。
 
 1. 用 DevEco Studio 打开本目录，等待 `ohpm` 依赖同步完成。
-2. 配置调试签名：`File > Project Structure > Signing Configs` 登录华为账号后使用自动签名，生成 `default` 签名配置。DevEco 会把材料生成在用户目录 `~/.ohos/config/` 下（含 `.cer` / `.p7b` / `.p12`）。
-3. 在本项目 `sign/` 目录下新建 `local-signing.json`，内容格式参考 `build-profile.template.json5` 中的 `signingConfig`：`certpath` / `profile` / `storeFile` 可写本机绝对路径（指向 `~/.ohos/config/` 下对应文件），`keyPassword` / `storePassword` 填 DevEco 生成的值。`sign/` 已被 `.gitignore` 忽略。
-4. 根目录 `hvigorfile.ts` 会通过 hook 读取 `sign/local-signing.json` 并注入 `build-profile.json5` 的 `signingConfigs`。因此仓库中的 `build-profile.json5` 保留占位值即可，无需也不能提交本机口令；删除该本地文件后构建会在 `SignHap` 阶段报 `Invalid storeFile`，重新创建即可恢复。
+2. 配置调试签名：`File > Project Structure > Signing Configs` 登录华为账号后使用自动签名，生成 `default` 签名配置。DevEco 会把材料生成在用户目录 `~/.ohos/config/` 下（含 `.cer` / `.p7b` / `.p12`），并把路径与口令写入 `build-profile.json5`。
+3. 在项目根目录运行 `python tools/refresh-local-signing.py`：脚本会把 `build-profile.json5` 中刚生成的签名配置转存到 `sign/local-signing.json`（已被 `.gitignore` 忽略），并把 `build-profile.json5` 还原为占位模板。
+4. 根目录 `hvigorfile.ts` 通过 hook 读取 `sign/local-signing.json` 注入 `signingConfigs`；若本机签名材料与当前 `bundleName` 不匹配，会在构建日志中给出重新自动签名的提示。因此仓库中的 `build-profile.json5` 保留占位值即可，无需也不能提交本机口令。
 5. 连接真机或启动模拟器后直接 Run。命令行 `hvigorw assembleHap` 需先将 `DEVECO_SDK_HOME` 指向 IDE 自带 sdk 目录；若 hvigor 守护进程连接超时可加 `--no-daemon`，并确保 `java` 在 PATH 中（可用 IDE 自带的 `jbr/bin`），否则 HAP 打包阶段会报 `spawn java ENOENT`。
+
+> ⚠️ **改包名后必须重新自动签名**：`.p7b` 调试描述文件与 `bundleName` 绑定，修改 `AppScope/app.json5` 的 `bundleName` 后旧签名会报 "bundleName does not match"，需回到第 2、3 步重新生成。
 
 > ⚠️ **签名材料禁止提交**：`sign/` 目录已在 `.gitignore` 中忽略，`.cer` / `.p7b` / `.p12` 也全局忽略。这些材料与本机华为账号绑定，提交会导致他人签名冲突且存在安全风险。
 
 已声明权限：`ohos.permission.READ_CALENDAR` 与 `ohos.permission.WRITE_CALENDAR`（均为 `when: inuse`，用于向应用专属日历账户写入用药提醒，`module.json5` 中附用途说明；首次保存药品时动态申请）。
 
+## 🚀 上架准备（AGC）
+
+`docs/release/` 存放上架素材与法务文案：
+
+| 文件 | 用途 |
+| --- | --- |
+| `privacy-policy.html` | 隐私政策正文，需上传到公网 HTTPS 地址后填入 AGC 与应用内 `AppLegal.ets` |
+| `user-agreement.html` | 用户协议正文，同上 |
+| `app-icon-1024.png` | 由分层图标合成的 1024×1024 单张 PNG，用于 AGC 上传 |
+
+上架前待办：
+1. 替换 `entry/src/main/ets/common/AppLegal.ets` 中 `LEGAL_CONFIG` 的【】占位符（主体名称、联系邮箱、生效日期、隐私政策与用户协议公网 URL），并同步替换两份 HTML 中的相同占位符。
+2. 将两份 HTML 托管到公网可访问的 HTTPS 地址，在 AGC 中填入隐私政策 URL。
+3. 使用正式版 DevEco Studio 构建 Release 包；发布签名采用 **AGC 云管理证书**（DevEco 26+ 上传时由 AGC 自动重签名），无需本地手动准备发布证书。
+4. 在 AGC 如实填写：单机应用、不收集/不上传数据、日历权限用途；应用分类避免含医疗诊断暗示，并保留应用内"不提供诊断、处方、剂量或用药建议"免责声明。
+5. 在真机上截取 ≥3 张上架截图（首页、药品清单、效期盘点/报告），按 AGC 要求的分辨率上传。
+
 ## 📁 其他
 
 * `docs/家庭药箱_UI图片生成提示词.md` — 界面插画的生成提示词存档。
+* `tools/refresh-local-signing.py` — 从 DevEco 自动签名结果生成本地忽略签名配置。
 * 本 README 与代码同步维护；新增页面或表字段时请一并更新上文清单。

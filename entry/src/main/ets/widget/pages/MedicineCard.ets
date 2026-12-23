@@ -76,7 +76,7 @@ struct MedicineCard {
   private openApp(): void {
     postCardAction(this, {
       action: 'router',
-      bundleName: 'com.example.app_1',
+      bundleName: 'com.familymedicine.app',
       abilityName: 'EntryAbility',
       params: { 'target': 'home' }
     });

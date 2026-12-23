@@ -248,6 +248,9 @@ export struct HomePanel {
 
         Text('数据仅保存在本机 · 本应用不提供诊断、处方、剂量或用药建议').fontSize(11)
           .fontColor('#93A098').width('100%').textAlign(TextAlign.Center).padding({ top: 4 })
+        Text('关于与隐私政策 ›').fontSize(11).fontColor('#287451')
+          .width('100%').textAlign(TextAlign.Center).padding({ top: 2, bottom: 6 })
+          .onClick(() => router.pushUrl({ url: 'pages/AboutPage' }))
       }.padding({ left: 18, right: 18, top: 20, bottom: 20 }).width('100%')
     }.scrollBar(BarState.Off).backgroundColor('#F1F5F1').height('100%').width('100%')
   }
