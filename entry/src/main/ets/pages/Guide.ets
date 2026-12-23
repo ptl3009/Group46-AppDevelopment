@@ -1,9 +1,10 @@
 import { preferences } from '@kit.ArkData';
-import { router } from '@kit.ArkUI';
+import { mediaquery, router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 
 interface GuideStep {
   img: Resource;
+  ratio: number;
   title: string;
   kicker: string;
   body: string;
@@ -13,9 +14,14 @@ interface GuideStep {
   soft: string;
 }
 
+const COVER_RATIO: number = 864 / 486;
+const DONE_RATIO: number = 301 / 259;
+const WIDE_BREAKPOINT: string = '(width >= 600vp)';
+
 const STEPS: GuideStep[] = [
   {
     img: $r('app.media.guide_step1'),
+    ratio: 281 / 267,
     title: '先把药登记进来',
     kicker: '第一步',
     body: '在首页点「＋ 登记药品」，填上药名和有效期月份，这盒药就进箱了。数量、备注、照片都可以不填。',
@@ -25,6 +31,7 @@ const STEPS: GuideStep[] = [
   },
   {
     img: $r('app.media.guide_step2'),
+    ratio: 284 / 263,
     title: '标一下是谁的药',
     kicker: '第二步',
     body: '登记时选一位家人，比如「爸爸」；全家都能吃的就留空，自动算通用药。',
@@ -34,6 +41,7 @@ const STEPS: GuideStep[] = [
   },
   {
     img: $r('app.media.guide_step3'),
+    ratio: 278 / 265,
     title: '快过期的先看一眼',
     kicker: '第三步',
     body: '打开「药品清单」，顶部直接告诉你有几盒已过期、几盒本月到期。找药时可以按名字、效期、成员、分类一起筛。',
@@ -42,6 +50,7 @@ const STEPS: GuideStep[] = [
   },
   {
     img: $r('app.media.guide_step4'),
+    ratio: 291 / 254,
     title: '拿着实物逐盒核对',
     kicker: '第四步',
     body: '打开「效期盘点」，待核对的药已按「已过期」「本月到期」分好组。对着实物从第一盒勾到最后一盒，也能整组一起勾。',
@@ -51,6 +60,7 @@ const STEPS: GuideStep[] = [
   },
   {
     img: $r('app.media.guide_step5'),
+    ratio: 292 / 267,
     title: '到饭点提醒你吃药',
     kicker: '第五步',
     body: '登记药时勾上每天吃的时段（比如早餐后），到点手机会弹通知。首页「今日用药」里点一下，就算记过这笔。',
@@ -60,6 +70,7 @@ const STEPS: GuideStep[] = [
   },
   {
     img: $r('app.media.guide_step6'),
+    ratio: 1248 / 806,
     title: '把今日用药摆上桌面',
     kicker: '第六步',
     body: '在桌面长按「家庭药箱」图标，选「服务卡片」→ 添加到桌面。不用打开应用，抬头就能看到今天还剩哪几剂没吃。',
@@ -76,13 +87,24 @@ struct Guide {
   @State index: number = 0;
   @State returning: boolean = false;
   @State fromStartup: boolean = false;
+  @State isWide: boolean = false;
   private controller: SwiperController = new SwiperController();
   private context: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
+  private wideListener: mediaquery.MediaQueryListener = mediaquery.matchMediaSync(WIDE_BREAKPOINT);
 
   aboutToAppear(): void {
     const params = router.getParams() as Record<string, boolean>;
     this.returning = params && params.fromHome === true;
     this.fromStartup = params && params.fromStartup === true;
+
+    this.isWide = this.wideListener.matches;
+    this.wideListener.on('change', (result: mediaquery.MediaQueryResult) => {
+      this.isWide = result.matches;
+    });
+  }
+
+  aboutToDisappear(): void {
+    this.wideListener.off('change');
   }
 
   private step(i: number): GuideStep {
@@ -203,127 +225,173 @@ struct Guide {
   }
 
   @Builder
-  private coverCard() {
-    Column({ space: 16 }) {
-      Image($r('app.media.guide_cover'))
-        .width('100%').layoutWeight(1).objectFit(ImageFit.Cover)
-        .borderRadius({ topLeft: 24, topRight: 24 })
+  private introCard(img: Resource, ratio: number, title: string, desc: string, soft: string) {
+    if (this.isWide) {
+      Row() {
+        Column() {
+          Image(img)
+            .width('100%').height('100%').objectFit(ImageFit.Contain)
+        }.width('56%').height('100%').backgroundColor(soft)
 
-      Column({ space: 8 }) {
-        Text('欢迎使用家庭药箱').fontSize(22).fontWeight(FontWeight.Bold).fontColor('#16251F').width('100%')
-        Text(`把家里的药集中登记，谁在吃、什么时候到期、核对过没有，都记在本机上。接下来 ${STEPS.length} 步，一分钟看完就能上手。`)
-          .fontSize(14).fontColor('#5C6B62').lineHeight(24).width('100%')
-      }.alignItems(HorizontalAlign.Start).width('100%')
-       .padding({ left: 20, right: 20, bottom: 20 })
-    }.width('100%').height('100%')
+        Column({ space: 14 }) {
+          Text(title).fontSize(26).fontWeight(FontWeight.Bold).fontColor('#16251F').width('100%')
+          Text(desc).fontSize(15).fontColor('#5C6B62').lineHeight(26).width('100%')
+        }.alignItems(HorizontalAlign.Start).justifyContent(FlexAlign.Center)
+         .layoutWeight(1).height('100%').padding({ left: 36, right: 36 })
+      }.width('100%').height('100%')
+    } else {
+      Column({ space: 16 }) {
+        Column() {
+          Image(img)
+            .width('100%').height('100%').objectFit(ImageFit.Contain)
+        }.width('100%').aspectRatio(ratio)
+         .constraintSize({ maxHeight: 300 })
+         .backgroundColor(soft)
+         .borderRadius({ topLeft: 24, topRight: 24 })
+
+        Scroll() {
+          Column({ space: 8 }) {
+            Text(title).fontSize(22).fontWeight(FontWeight.Bold).fontColor('#16251F').width('100%')
+            Text(desc).fontSize(14).fontColor('#5C6B62').lineHeight(24).width('100%')
+          }.alignItems(HorizontalAlign.Start).width('100%')
+        }.layoutWeight(1).width('100%').scrollBar(BarState.Off)
+         .padding({ left: 20, right: 20, bottom: 20 })
+      }.width('100%').height('100%')
+    }
+  }
+
+  @Builder
+  private stepImage(i: number) {
+    Stack({ alignContent: Alignment.BottomStart }) {
+      Image(this.step(i).img)
+        .width('100%').height('100%').objectFit(ImageFit.Contain)
+
+      Row({ space: 8 }) {
+        Text(this.step(i).kicker).fontSize(13).fontColor('#FFFFFF').fontWeight(FontWeight.Bold).letterSpacing(2)
+        Blank()
+        Text(`${i + 1} / ${STEPS.length}`).fontSize(12).fontColor('#FFFFFF').opacity(0.9)
+      }.width('100%').padding({ left: 16, right: 16, top: 12, bottom: 12 })
+       .linearGradient({ angle: 180, colors: [['#00000000', 0], ['#73000000', 1]] })
+    }.width('100%').height('100%').backgroundColor(this.step(i).soft)
+  }
+
+  @Builder
+  private stepBody(i: number) {
+    Scroll() {
+      Column({ space: 18 }) {
+        Column({ space: 10 }) {
+          Text(this.step(i).title).fontSize(this.isWide ? 24 : 22).fontWeight(FontWeight.Bold)
+            .fontColor('#16251F').width('100%')
+          Text(this.step(i).body).fontSize(this.isWide ? 15 : 14).fontColor('#5C6B62')
+            .lineHeight(this.isWide ? 25 : 23).width('100%')
+        }.alignItems(HorizontalAlign.Start).width('100%')
+
+        Column({ space: 4 }) {
+          ForEach(this.step(i).points, (point: string) => {
+            this.pointRow(point, i)
+          }, (point: string) => point)
+        }.width('100%').padding({ left: 16, right: 16, top: 14, bottom: 16 })
+         .backgroundColor(this.step(i).soft).borderRadius(18)
+      }.width('100%').constraintSize({ minHeight: '100%' })
+       .justifyContent(FlexAlign.Center)
+       .padding({
+         left: this.isWide ? 36 : 20, right: this.isWide ? 36 : 20,
+         top: 20, bottom: 28
+       })
+    }.layoutWeight(1).width('100%').scrollBar(BarState.Off).edgeEffect(EdgeEffect.Spring)
   }
 
   @Builder
   private stepCard(i: number) {
-    Column() {
-      Stack({ alignContent: Alignment.BottomStart }) {
-        Image(this.step(i).img)
-          .width('100%').height(158).objectFit(ImageFit.Cover)
-
-        Row({ space: 8 }) {
-          Text(this.step(i).kicker).fontSize(13).fontColor('#FFFFFF').fontWeight(FontWeight.Bold).letterSpacing(2)
-          Blank()
-          Text(`${i + 1} / ${STEPS.length}`).fontSize(12).fontColor('#FFFFFF').opacity(0.9)
-        }.width('100%').padding({ left: 16, right: 16, top: 12, bottom: 12 })
-         .linearGradient({ angle: 180, colors: [['#00000000', 0], ['#73000000', 1]] })
-      }.width('100%').height(158)
-
-      Scroll() {
-        Column({ space: 18 }) {
-          Column({ space: 10 }) {
-            Text(this.step(i).title).fontSize(22).fontWeight(FontWeight.Bold).fontColor('#16251F').width('100%')
-            Text(this.step(i).body).fontSize(14).fontColor('#5C6B62').lineHeight(23).width('100%')
-          }.alignItems(HorizontalAlign.Start).width('100%')
-
-          Column({ space: 4 }) {
-            ForEach(this.step(i).points, (point: string) => {
-              this.pointRow(point, i)
-            }, (point: string) => point)
-          }.width('100%').padding({ left: 16, right: 16, top: 14, bottom: 16 })
-           .backgroundColor(this.step(i).soft).borderRadius(18)
-        }.width('100%').constraintSize({ minHeight: '100%' })
-         .justifyContent(FlexAlign.Center)
-         .padding({ left: 20, right: 20, top: 20, bottom: 28 })
-      }.layoutWeight(1).width('100%').scrollBar(BarState.Off).edgeEffect(EdgeEffect.Spring)
-    }.width('100%').height('100%')
+    if (this.isWide) {
+      Row() {
+        Column() {
+          this.stepImage(i)
+        }.width('46%').height('100%')
+        this.stepBody(i)
+      }.width('100%').height('100%')
+    } else {
+      Column() {
+        Column() {
+          this.stepImage(i)
+        }.width('100%')
+         .aspectRatio(this.step(i).ratio)
+         .constraintSize({ maxHeight: 240 })
+        this.stepBody(i)
+      }.width('100%').height('100%')
+    }
   }
 
   build() {
-    Column({ space: 20 }) {
-      this.brandBar()
+    Stack({ alignContent: Alignment.Center }) {
+      Column({ space: 20 }) {
+        this.brandBar()
 
-      if (this.inSteps()) {
-        this.progressTrack()
-      }
+        if (this.inSteps()) {
+          this.progressTrack()
+        }
 
-      Swiper(this.controller) {
-        Column() {
-          this.coverCard()
-        }.width('100%').height('100%')
-         .backgroundColor('#FFFFFF').borderRadius(24).clip(true)
-         .shadow({ radius: 30, color: '#14163D2A', offsetY: 14 })
-
-        ForEach(STEPS, (item: GuideStep, i: number) => {
+        Swiper(this.controller) {
           Column() {
-            this.stepCard(i)
+            this.introCard($r('app.media.guide_cover'), COVER_RATIO, '欢迎使用家庭药箱',
+              `把家里的药集中登记，谁在吃、什么时候到期、核对过没有，都记在本机上。接下来 ${STEPS.length} 步，一分钟看完就能上手。`,
+              '#E9F5EE')
           }.width('100%').height('100%')
            .backgroundColor('#FFFFFF').borderRadius(24).clip(true)
            .shadow({ radius: 30, color: '#14163D2A', offsetY: 14 })
-        }, (item: GuideStep, i: number) => `card_${i}`)
 
-        Column({ space: 16 }) {
-          Image($r('app.media.guide_done'))
-            .width('100%').layoutWeight(1).objectFit(ImageFit.Cover)
-            .borderRadius({ topLeft: 24, topRight: 24 })
+          ForEach(STEPS, (item: GuideStep, i: number) => {
+            Column() {
+              this.stepCard(i)
+            }.width('100%').height('100%')
+             .backgroundColor('#FFFFFF').borderRadius(24).clip(true)
+             .shadow({ radius: 30, color: '#14163D2A', offsetY: 14 })
+          }, (item: GuideStep, i: number) => `card_${i}`)
 
-          Column({ space: 8 }) {
-            Text('就这么简单，开始用吧').fontSize(22).fontWeight(FontWeight.Bold).fontColor('#16251F').width('100%')
-            Text('登记、归属、效期、盘点、打卡、桌面卡片，六件事各就各位。药箱整理好了，随时可以回来翻「使用引导」。')
-              .fontSize(14).fontColor('#5C6B62').lineHeight(24).width('100%')
-          }.alignItems(HorizontalAlign.Start).width('100%')
-           .padding({ left: 20, right: 20, bottom: 20 })
-        }.width('100%').height('100%')
-         .backgroundColor('#FFFFFF').borderRadius(24).clip(true)
-         .shadow({ radius: 30, color: '#14163D2A', offsetY: 14 })
-      }.loop(false).indicator(false).itemSpace(12).curve(Curve.EaseOut)
-       .onAnimationStart((index: number, targetIndex: number) => {
-         this.index = targetIndex;
-       })
-       .width('100%').layoutWeight(1)
+          Column() {
+            this.introCard($r('app.media.guide_done'), DONE_RATIO, '就这么简单，开始用吧',
+              '登记、归属、效期、盘点、打卡、桌面卡片，六件事各就各位。药箱整理好了，随时可以回来翻「使用引导」。',
+              '#E6F4F3')
+          }.width('100%').height('100%')
+           .backgroundColor('#FFFFFF').borderRadius(24).clip(true)
+           .shadow({ radius: 30, color: '#14163D2A', offsetY: 14 })
+        }.loop(false).indicator(false).itemSpace(12).curve(Curve.EaseOut)
+         .onAnimationStart((index: number, targetIndex: number) => {
+           this.index = targetIndex;
+         })
+         .width('100%').layoutWeight(1)
 
-      Row({ space: 12 }) {
-        if (this.index > 0) {
+        Row({ space: 12 }) {
+          if (this.index > 0) {
+            Row() {
+              Text('上一步').fontSize(15).fontColor('#4E5E55')
+            }.height(52).padding({ left: 24, right: 24 }).backgroundColor('#FFFFFF')
+             .borderRadius(16).borderWidth(1).borderColor('#DCE6DF').justifyContent(FlexAlign.Center)
+             .onClick(() => this.go(this.index - 1))
+          }
           Row() {
-            Text('上一步').fontSize(15).fontColor('#4E5E55')
-          }.height(52).padding({ left: 24, right: 24 }).backgroundColor('#FFFFFF')
-           .borderRadius(16).borderWidth(1).borderColor('#DCE6DF').justifyContent(FlexAlign.Center)
-           .onClick(() => this.go(this.index - 1))
-        }
-        Row() {
-          Text(this.index === STEPS.length + 1 ? '开始整理药箱' : (this.index === 0 ? '开始了解' : '下一步'))
-            .fontSize(15).fontWeight(FontWeight.Medium).fontColor('#FFFFFF')
-        }.layoutWeight(1).height(52).justifyContent(FlexAlign.Center)
-         .borderRadius(16)
-         .linearGradient({ angle: 90,
-           colors: [[this.step(this.stepPos()).deep, 0], [this.step(this.stepPos()).accent, 1]] })
-         .shadow({ radius: 18, color: '#2E1E6B45', offsetY: 8 })
-         .onClick(() => this.next())
-      }.width('100%')
+            Text(this.index === STEPS.length + 1 ? '开始整理药箱' : (this.index === 0 ? '开始了解' : '下一步'))
+              .fontSize(15).fontWeight(FontWeight.Medium).fontColor('#FFFFFF')
+          }.layoutWeight(1).height(52).justifyContent(FlexAlign.Center)
+           .borderRadius(16)
+           .linearGradient({ angle: 90,
+             colors: [[this.step(this.stepPos()).deep, 0], [this.step(this.stepPos()).accent, 1]] })
+           .shadow({ radius: 18, color: '#2E1E6B45', offsetY: 8 })
+           .onClick(() => this.next())
+        }.width('100%')
 
-      Row({ space: 6 }) {
-        Text('‹').fontSize(13).fontColor('#A3AFA7')
-        Text('也可以左右滑动').fontSize(11).fontColor('#A3AFA7')
-        Text('›').fontSize(13).fontColor('#A3AFA7')
-      }.width('100%').justifyContent(FlexAlign.Center)
+        Row({ space: 6 }) {
+          Text('‹').fontSize(13).fontColor('#A3AFA7')
+          Text('也可以左右滑动').fontSize(11).fontColor('#A3AFA7')
+          Text('›').fontSize(13).fontColor('#A3AFA7')
+        }.width('100%').justifyContent(FlexAlign.Center)
 
-      Text('数据仅保存在本机 · 不提供诊断、处方、剂量或用药建议')
-        .fontSize(11).fontColor('#93A098').width('100%').textAlign(TextAlign.Center).lineHeight(17)
-    }.padding({ left: 20, right: 20, top: 28, bottom: 24 }).width('100%').height('100%')
+        Text('数据仅保存在本机 · 不提供诊断、处方、剂量或用药建议')
+          .fontSize(11).fontColor('#93A098').width('100%').textAlign(TextAlign.Center).lineHeight(17)
+      }.padding({ left: 20, right: 20, top: 28, bottom: 24 }).width('100%').height('100%')
+       .constraintSize({ maxWidth: 1080 })
+       .linearGradient({ angle: 180, colors: [['#EDF4EF', 0], ['#F6F9F7', 0.55], ['#EAF1EC', 1]] })
+    }.width('100%').height('100%')
      .linearGradient({ angle: 180, colors: [['#EDF4EF', 0], ['#F6F9F7', 0.55], ['#EAF1EC', 1]] })
   }
 }
