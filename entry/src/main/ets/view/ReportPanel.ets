@@ -1,3 +1,4 @@
+import { router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { MedicineRepository, MonthReport, ReportDay, StockWatch } from '../data/MedicineRepository';
 import { AppDate } from '../common/AppUtils';
@@ -447,10 +448,19 @@ export struct ReportPanel {
   build() {
     Scroll() {
       Column({ space: 14 }) {
-        Column({ space: 4 }) {
-          Text('分析报告').fontSize(22).fontWeight(FontWeight.Bold).fontColor('#16251F')
-          Text('台账与打卡的月度统计 · 数据全部来自本机').fontSize(12).fontColor('#718078')
-        }.alignItems(HorizontalAlign.Start).width('100%')
+        Row({ space: 10 }) {
+          Column({ space: 4 }) {
+            Text('分析报告').fontSize(22).fontWeight(FontWeight.Bold).fontColor('#16251F')
+            Text('台账与打卡的月度统计 · 数据全部来自本机').fontSize(12).fontColor('#718078')
+          }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+
+          Column({ space: 2 }) {
+            Text('药箱回放 ›').fontSize(12).fontColor('#287451').fontWeight(FontWeight.Medium)
+            Text('按月还原在册').fontSize(10).fontColor('#8A9A90')
+          }.alignItems(HorizontalAlign.End).padding({ left: 12, right: 12, top: 8, bottom: 8 })
+           .backgroundColor('#FFFFFF').borderRadius(12)
+           .onClick(() => router.pushUrl({ url: 'pages/LedgerPage' }))
+        }.width('100%')
 
         if (this.viewableMonths().length > 1) {
           this.monthNav()
