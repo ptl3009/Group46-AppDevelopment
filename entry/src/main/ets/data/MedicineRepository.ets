@@ -49,6 +49,29 @@ export interface MonthReport {
   categoryShares: NameCount[];
 }
 
+export interface LedgerItem {
+  id: number;
+  name: string;
+  memberName: string;
+  category: string;
+  expiryMonth: string;
+  quantity: number;
+  reviewStatus: string;
+  events: string[];
+}
+
+export interface MonthLedger {
+  month: string;
+  onHand: number;
+  checked: number;
+  added: number;
+  removed: number;
+  expiring: number;
+  stagnant: number;
+  changes: LedgerItem[];
+  onHandItems: LedgerItem[];
+}
+
 export interface DosePlan {
   medicineId: number;
   name: string;
@@ -1225,7 +1248,127 @@ export class MedicineRepository {
     return report;
   }
 
-  // 返回不晚于当前月、且存在登记或打卡数据的月份（升序），供报告页逐月回看。
+  private static shiftMonth(month: string, delta: number): string {
+    const parts: string[] = month.split('-');
+    const index: number = Number.parseInt(parts[0], 10) * 12 + Number.parseInt(parts[1], 10) - 1 + delta;
+    const year: number = Math.floor(index / 12);
+    const mon: number = index - year * 12 + 1;
+    return AppDate.formatMonth(year, mon);
+  }
+
+  // 药箱月度回放：按登记日与归档日还原该月月末在册药品，并列出当月进出与呆滞事实。
+  // 只陈述台账事实，不判断实物能否继续使用，也不构成用药建议。
+  static async monthLedger(context: common.Context, month: string): Promise<MonthLedger> {
+    const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
+    const dayTotal: number = MedicineRepository.daysInMonth(month);
+    const monthEnd: string = `${month}-${dayTotal < 10 ? '0' : ''}${dayTotal}`;
+    const windowMonth: string = MedicineRepository.shiftMonth(month, -2);
+    const windowStart: string = `${windowMonth}-01`;
+
+    const activeIds: number[] = [];
+    const activeResult = await store.querySql(
+      `SELECT DISTINCT medicine_id FROM ${DOSE_TABLE} WHERE taken = 1 AND log_day >= ? AND log_day <= ?`,
+      [windowStart, monthEnd]);
+    try {
+      while (activeResult.goToNextRow()) {
+        activeIds.push(activeResult.getLong(0));
+      }
+    } finally {
+      activeResult.close();
+    }
+
+    const changes: LedgerItem[] = [];
+    const onHandItems: LedgerItem[] = [];
+    const metaResult = await store.querySql(`SELECT id, name, category, expiry_month, quantity,
+      member_name_snapshot, review_status, registered_month, archived, archived_day
+      FROM ${MEDICINE_TABLE}`);
+    try {
+      while (metaResult.goToNextRow()) {
+        const id: number = metaResult.getLong(metaResult.getColumnIndex('id'));
+        const name: string = metaResult.getString(metaResult.getColumnIndex('name'));
+        const category: string = metaResult.getString(metaResult.getColumnIndex('category'));
+        const expiry: string = metaResult.getString(metaResult.getColumnIndex('expiry_month'));
+        const quantity: number = metaResult.getLong(metaResult.getColumnIndex('quantity'));
+        const memberName: string = metaResult.getString(metaResult.getColumnIndex('member_name_snapshot'));
+        const reviewStatus: string = metaResult.getString(metaResult.getColumnIndex('review_status'));
+        const regMonth: string = metaResult.getString(metaResult.getColumnIndex('registered_month'));
+        const archived: number = metaResult.getLong(metaResult.getColumnIndex('archived'));
+        const archivedDay: string = metaResult.getString(metaResult.getColumnIndex('archived_day'));
+        const archivedMonth: string = archivedDay.length >= 7 ? archivedDay.substring(0, 7) : '';
+
+        const added: boolean = regMonth === month;
+        const removed: boolean = archived === 1 && archivedMonth === month;
+        const expiring: boolean = expiry === month;
+        const onHand: boolean = regMonth.length === 7 && regMonth <= month &&
+          (archived === 0 || archivedMonth > month);
+        const stagnant: boolean = onHand && regMonth <= windowMonth && activeIds.indexOf(id) < 0;
+        const events: string[] = [];
+        if (added) {
+          events.push('本月新增');
+        }
+        if (removed) {
+          events.push('本月清出');
+        }
+        if (expiring) {
+          events.push('本月到期');
+        }
+        if (stagnant) {
+          events.push('近三月未打卡');
+        }
+        const item: LedgerItem = {
+          id: id, name: name, memberName: memberName, category: category,
+          expiryMonth: expiry, quantity: quantity, reviewStatus: reviewStatus, events: events
+        };
+        if (events.length > 0) {
+          changes.push(item);
+        }
+        if (onHand) {
+          onHandItems.push(item);
+        }
+      }
+    } finally {
+      metaResult.close();
+    }
+    onHandItems.sort((a: LedgerItem, b: LedgerItem) =>
+      a.expiryMonth < b.expiryMonth ? -1 : (a.expiryMonth > b.expiryMonth ? 1 : 0));
+    changes.sort((a: LedgerItem, b: LedgerItem) =>
+      b.events.length - a.events.length ||
+      (a.expiryMonth < b.expiryMonth ? -1 : (a.expiryMonth > b.expiryMonth ? 1 : 0)));
+
+    let addedCount: number = 0;
+    let removedCount: number = 0;
+    let expiringCount: number = 0;
+    let checkedCount: number = 0;
+    let stagnantCount: number = 0;
+    for (let i = 0; i < changes.length; i += 1) {
+      const ev: string[] = changes[i].events;
+      if (ev.indexOf('本月新增') >= 0) {
+        addedCount += 1;
+      }
+      if (ev.indexOf('本月清出') >= 0) {
+        removedCount += 1;
+      }
+      if (ev.indexOf('本月到期') >= 0) {
+        expiringCount += 1;
+      }
+    }
+    for (let i = 0; i < onHandItems.length; i += 1) {
+      if (onHandItems[i].reviewStatus === ReviewFilter.CHECKED) {
+        checkedCount += 1;
+      }
+      if (onHandItems[i].events.indexOf('近三月未打卡') >= 0) {
+        stagnantCount += 1;
+      }
+    }
+    const ledger: MonthLedger = {
+      month: month, onHand: onHandItems.length, checked: checkedCount,
+      added: addedCount, removed: removedCount, expiring: expiringCount, stagnant: stagnantCount,
+      changes: changes, onHandItems: onHandItems
+    };
+    return ledger;
+  }
+
+  // 返回不晚于当前月、且存在登记、打卡或归档数据的月份（升序），供逐月回看。
   static async availableMonths(context: common.Context): Promise<string[]> {
     const store: relationalStore.RdbStore = await MedicineRepository.getStore(context);
     const current: string = AppDate.currentMonth();
@@ -1253,6 +1396,18 @@ export class MedicineRepository {
       }
     } finally {
       regResult.close();
+    }
+    const archResult = await store.querySql(
+      `SELECT DISTINCT substr(archived_day, 1, 7) AS m FROM ${MEDICINE_TABLE} WHERE archived = 1 AND archived_day <> ''`);
+    try {
+      while (archResult.goToNextRow()) {
+        const m: string = archResult.getString(0);
+        if (m.length === 7 && m <= current && months.indexOf(m) < 0) {
+          months.push(m);
+        }
+      }
+    } finally {
+      archResult.close();
     }
     months.sort();
     return months;
