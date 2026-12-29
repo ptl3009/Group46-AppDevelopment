@@ -13,7 +13,7 @@ export interface LegalConfig {
 }
 
 export const LEGAL_CONFIG: LegalConfig = {
-  appName: '家庭药箱',
+  appName: '超能药管家',
   developerName: '【西安交通大学《移动应用开发》课程组】',
   contactEmail: '【puahtaylee@stu.xjtu.edu.cn】',
   effectiveDate: '【23/12/2026】',

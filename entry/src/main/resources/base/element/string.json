@@ -2,15 +2,15 @@
   "string": [
     {
       "name": "module_desc",
-      "value": "家庭药箱应用模块"
+      "value": "超能药管家应用模块"
     },
     {
       "name": "EntryAbility_desc",
-      "value": "家庭药箱"
+      "value": "超能药管家"
     },
     {
       "name": "EntryAbility_label",
-      "value": "家庭药箱"
+      "value": "超能药管家"
     },
     {
       "name": "reminder_reason",
@@ -22,7 +22,7 @@
     },
     {
       "name": "EntryFormAbility_label",
-      "value": "家庭药箱卡片"
+      "value": "超能药管家卡片"
     },
     {
       "name": "EntryFormAbility_desc",

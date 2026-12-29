@@ -159,7 +159,7 @@ struct Splash {
         .width('100%').height('100%').objectFit(ImageFit.Contain).syncLoad(true)
 
       Column({ space: 6 }) {
-        Text('家庭药箱').fontSize(20).fontWeight(FontWeight.Bold).fontColor('#1E6B45')
+        Text('超能药管家').fontSize(20).fontWeight(FontWeight.Bold).fontColor('#1E6B45')
         Text('本机台账 · 效期盘点 · 用药提醒').fontSize(12).fontColor('#7C8C83')
       }.alignItems(HorizontalAlign.Center).padding({ bottom: 52 })
 

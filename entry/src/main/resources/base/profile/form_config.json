@@ -2,7 +2,7 @@
   "forms": [
     {
       "name": "MedicineCard",
-      "description": "家庭药箱用药提醒",
+      "description": "超能药管家用药提醒",
       "src": "./ets/widget/pages/MedicineCard.ets",
       "uiSyntax": "arkts",
       "isDynamic": true,

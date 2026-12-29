@@ -101,7 +101,7 @@ export struct HomePanel {
         Row({ space: 10 }) {
           Column({ space: 5 }) {
             Text(AppDate.greeting()).fontSize(24).fontWeight(FontWeight.Bold).fontColor('#16251F')
-            Text(`${AppDate.todayLabel()} · 家庭药箱`).fontSize(13).fontColor('#718078')
+            Text(`${AppDate.todayLabel()} · 超能药管家`).fontSize(13).fontColor('#718078')
           }.alignItems(HorizontalAlign.Start).layoutWeight(1)
 
           Stack({ alignContent: Alignment.TopEnd }) {
