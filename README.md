@@ -1,4 +1,4 @@
-# 家庭药箱（Group46 - App Development）
+# 超能药管家（Group46 - App Development）
 
 《移动应用开发》课程项目 · 第 46 组
 
@@ -164,6 +164,6 @@ entry/src/main/ets/
 
 ## 📁 其他
 
-* `docs/家庭药箱_UI图片生成提示词.md` — 界面插画的生成提示词存档。
+* `docs/release/` — 上架用隐私政策、用户协议与 1024×1024 应用图标。
 * `tools/refresh-local-signing.py` — 从 DevEco 自动签名结果生成本地忽略签名配置。
 * 本 README 与代码同步维护；新增页面或表字段时请一并更新上文清单。

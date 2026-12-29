@@ -11,7 +11,7 @@ export class CalendarReminder {
   private static readonly ACCOUNT: calendarManager.CalendarAccount = {
     name: 'family_medicine_reminders',
     type: calendarManager.CalendarType.LOCAL,
-    displayName: '家庭药箱用药提醒'
+    displayName: '超能药管家用药提醒'
   };
 
   private static async ensurePermission(context: common.UIAbilityContext): Promise<boolean> {
@@ -132,7 +132,7 @@ export class CalendarReminder {
           type: calendarManager.EventType.NORMAL,
           startTime: start,
           endTime: start + 10 * 60 * 1000,
-          description: `${DoseSlots.display(slot)} · ${item.memberName.length > 0 ? item.memberName : '通用药'}，回到家庭药箱记录是否服用`,
+          description: `${DoseSlots.display(slot)} · ${item.memberName.length > 0 ? item.memberName : '通用药'}，回到超能药管家记录是否服用`,
           reminderTime: [0],
           recurrenceRule: {
             recurrenceFrequency: calendarManager.RecurrenceFrequency.DAILY,

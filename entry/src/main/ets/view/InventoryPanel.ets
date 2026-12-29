@@ -131,7 +131,7 @@ export struct InventoryPanel {
     Column({ space: 14 }) {
       Row({ space: 10 }) {
         Column({ space: 8 }) {
-          Text('家庭药箱').fontSize(26).fontWeight(FontWeight.Bold).fontColor('#16251F')
+          Text('超能药管家').fontSize(26).fontWeight(FontWeight.Bold).fontColor('#16251F')
           Text('把每一盒药，都放进清单里').fontSize(13).fontColor('#718078')
         }.alignItems(HorizontalAlign.Start).layoutWeight(1)
         Button('＋ 登记').height(38).backgroundColor('#287451').fontSize(14).borderRadius(12)

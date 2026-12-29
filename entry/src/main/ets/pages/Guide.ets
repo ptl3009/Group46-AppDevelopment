@@ -73,7 +73,7 @@ const STEPS: GuideStep[] = [
     ratio: 1248 / 806,
     title: '把今日用药摆上桌面',
     kicker: '第六步',
-    body: '在桌面长按「家庭药箱」图标，选「服务卡片」→ 添加到桌面。不用打开应用，抬头就能看到今天还剩哪几剂没吃。',
+    body: '在桌面长按「超能药管家」图标，选「服务卡片」→ 添加到桌面。不用打开应用，抬头就能看到今天还剩哪几剂没吃。',
     points: ['卡片按时段从早到晚排列，和首页「今日用药」顺序一致',
       '在卡片上点一下就能打卡或撤销，和首页记录实时同步',
       '有 2×2 / 2×4 两种尺寸，左右滑动翻看全部时段'],
@@ -165,7 +165,7 @@ struct Guide {
        .shadow({ radius: 14, color: '#261E6B45', offsetY: 5 })
 
       Column({ space: 3 }) {
-        Text('家庭药箱').fontSize(17).fontWeight(FontWeight.Bold).fontColor('#16251F')
+        Text('超能药管家').fontSize(17).fontWeight(FontWeight.Bold).fontColor('#16251F')
         Text(this.returning ? '使用引导 · 随时重看' : `开始使用前 · ${STEPS.length} 步上手`).fontSize(12).fontColor('#7C8C83')
       }.alignItems(HorizontalAlign.Start).layoutWeight(1)
 
@@ -333,7 +333,7 @@ struct Guide {
 
         Swiper(this.controller) {
           Column() {
-            this.introCard($r('app.media.guide_cover'), COVER_RATIO, '欢迎使用家庭药箱',
+            this.introCard($r('app.media.guide_cover'), COVER_RATIO, '欢迎使用超能药管家',
               `把家里的药集中登记，谁在吃、什么时候到期、核对过没有，都记在本机上。接下来 ${STEPS.length} 步，一分钟看完就能上手。`,
               '#E9F5EE')
           }.width('100%').height('100%')
